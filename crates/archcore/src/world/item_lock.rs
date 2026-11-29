@@ -11,8 +11,9 @@
 //! Le client montre « Item_Locked_Type » (« Locked ») dans l'info-bulle d'un objet au bit 0x2000. Un objet verrouillé
 //! ne se vend pas au marchand (« Sell All » le laisse : texte de la confirmation d'Archonia), ne se détruit pas, ne
 //! s'échange pas, ne se met pas en vente et ne part pas par courrier (règles d'ArchCore, déduites de ce texte). En
-//! base : `character_items.locked`. Choix d'ArchCore : le client d'Archonia demande peut-être un ensemble de drapeaux ;
-//! ArchCore traite la demande comme une bascule du seul verrou et renvoie les drapeaux complets.
+//! base : `character_items.locked`. Choix d'ArchCore : la demande bascule le seul verrou et la réponse porte les
+//! drapeaux complets. Archonia, à la réception de l'op 36 (FUN_1401b0e10), passe le champ 19 au rappel 0x6F
+//! d'AgpmItem (abonnement FUN_1401737f0) ; l'abonné, et donc s'il remplace ou bascule, n'a pas été trouvé.
 
 use super::items::{item_op, status_flag_packet};
 use super::{send_system, WorldCtx, WorldState};

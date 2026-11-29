@@ -18,9 +18,10 @@
 //!   op 9  annonce (champ 10), par le chef ou le second.
 //!   op 10 message système : code (champ 1), textes (2, 3), nombre (4).
 //!   op 30 nouveau nom, par le chef (CID 1, nouveau nom 2, ancien nom 3) : refus 51 (caractère interdit), 52 (nom
-//!         pris), 53 (pas le chef), 54 (impossible : combat de guildes, même nom). Succès : op 30 renvoyée à la guilde
-//!         (le client d'Archonia affiche alors « Guild_Rename_Success »), puis la guilde (op 0), ses membres (op 3) et
-//!         les liens (op 8) sous le nouveau nom.
+//!         pris), 53 (pas le chef), 54 (impossible : combat de guildes, même nom). Succès : op 30 renvoyée à la guilde (réception d'Archonia
+//!         FUN_1401f6000 : champs 2 et 3 exigés, passés aux rappels +0xb18 ; FUN_1408cd290 prend le nouveau nom et
+//!         affiche « Guild_Rename_Success »), puis la guilde (op 0), ses membres (op 3) et les liens (op 8) sous le
+//!         nouveau nom.
 //!   op 11 à 25 combats de guildes (battle.rs) ; op 28 liste des guildes (list.rs) ; op 32 et 33 emblème (mark.rs) ;
 //!         op 34 à 45 alliances et hostilités (relation.rs) ; op 48 second et passation de chef (society.rs).
 //!   Entrepôt de guilde : AgpmGuildWarehouse (0x54), AgpmEventGuild ops 2 et 3 (warehouse.rs).

@@ -1206,7 +1206,7 @@ online), guild mark (TID, colour), winner. Ranks: 1 member, 2 join request, 3 le
 | 9 | ↔ | Notice (field 10), by the master or sub-master |
 | 10 | ← | System message: code (field 1), texts (2, 3), number (4, first of 8) |
 | 7 | ↔ | Enlarging by the master of a guild of at least 20 members: next size (field 7, next ten) at the `guildmaxmember.txt` price; the new size goes to the whole guild |
-| 30 | ↔ | New guild name by the master (CID 1, new name 2, old name 3; `Guild_Rename` window, Archonia addition kept); refusals 51 to 54; success: op 30 sent back to the guild (Archonia then shows "Guild_Rename_Success"), then the guild (op 0), its members (op 3) and the links (op 8) under the new name |
+| 30 | ↔ | New guild name by the master (CID 1, new name 2, old name 3; `Guild_Rename` window, Archonia addition kept); refusals 51 to 54; success: op 30 sent back to the guild (Archonia's receive FUN_1401f6000 passes fields 2 and 3 to its callbacks, FUN_1408cd290 shows "Guild_Rename_Success"), then the guild (op 0), its members (op 3) and the links (op 8) under the new name |
 | 28 | ↔ | Guild list: requested page (field 21, GUILD_LIST mini, page in field 1) or searched guild (field 2); answer: searched name (2) and GUILD_LIST (total, page, count as INT16, 19 GUILD_LIST_ITEM entries) |
 | 32, 33 | ↔ | Guild mark (fields 22 TID and 23 colour) chosen by the master of a guild of 10 members; 33 buys it even though another guild has the same mark; broadcast to the guild, and the links (op 8, fields 22-23) to players who see its members |
 | 48 | ↔ | Sub-master and handover; only the op is a field, the rest is raw (see below) |

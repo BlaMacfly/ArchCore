@@ -1259,7 +1259,7 @@ d'adhésion, 3 demande de départ, 10 chef, 11 second.
 | 9 | ↔ | Annonce (champ 10), par le chef ou le second |
 | 10 | ← | Message système : code (champ 1), textes (2, 3), nombre (4, premier des 8) |
 | 7 | ↔ | Agrandissement par le chef d'une guilde de 20 membres au moins : taille suivante (champ 7, dizaine supérieure) au prix de `guildmaxmember.txt` ; la nouvelle taille va à toute la guilde |
-| 30 | ↔ | Nouveau nom de guilde, par le chef (CID 1, nouveau nom 2, ancien nom 3 ; fenêtre `Guild_Rename`, ajout d'Archonia gardé) ; refus 51 à 54 ; succès : op 30 renvoyée à la guilde (Archonia affiche alors « Guild_Rename_Success »), puis la guilde (op 0), ses membres (op 3) et les liens (op 8) sous le nouveau nom |
+| 30 | ↔ | Nouveau nom de guilde, par le chef (CID 1, nouveau nom 2, ancien nom 3 ; fenêtre `Guild_Rename`, ajout d'Archonia gardé) ; refus 51 à 54 ; succès : op 30 renvoyée à la guilde (réception d'Archonia FUN_1401f6000 : champs 2 et 3 transmis aux rappels, FUN_1408cd290 affiche « Guild_Rename_Success »), puis la guilde (op 0), ses membres (op 3) et les liens (op 8) sous le nouveau nom |
 | 28 | ↔ | Liste des guildes : page demandée (champ 21, mini GUILD_LIST, page au champ 1) ou guilde cherchée (champ 2) ; réponse : nom cherché (2) et GUILD_LIST (total, page, nombre en INT16, 19 entrées GUILD_LIST_ITEM) |
 | 32, 33 | ↔ | Emblème (champs 22 TID et 23 couleur) choisi par le chef d'une guilde de 10 membres ; 33 l'achète malgré une autre guilde au même emblème ; diffusé à la guilde, et les liens (op 8, champs 22-23) aux joueurs qui voient ses membres |
 | 48 | ↔ | Second et passation de chef ; seule l'op est un champ, la suite est brute (voir plus bas) |
