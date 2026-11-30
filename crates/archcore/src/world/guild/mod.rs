@@ -408,7 +408,44 @@ pub fn add_packet(g: &Guild) -> Vec<u8> {
 
 /// Op 8 : lien d'un personnage (CID) à sa guilde.
 pub fn char_data_packet(g: &Guild, m: &Member) -> Vec<u8> {
-    build(guild(op::CHAR_DATA).with(1, m.cid).with(2, g.name.as_str()).with(16, member_mini(m)).with(22, g.mark_tid).with(23, g.mark_color))
+    char_data_named(&g.name, g.mark_tid, g.mark_color, m)
+}
+
+/// Op 8 à partir du nom et de l'emblème de la guilde. Archonia (`FUN_1401fa8b0`) retrouve le personnage par le nom
+/// du membre (champ 16), puis par le CID : le serveur de connexion l'envoie après chaque paquet personnage de la
+/// liste, pour la ligne « guilde » de l'écran de sélection (`FUN_1405a3b10`).
+pub fn char_data_named(guild_name: &str, mark_tid: i64, mark_color: i64, m: &Member) -> Vec<u8> {
+    build(guild(op::CHAR_DATA).with(1, m.cid).with(2, guild_name).with(16, member_mini(m)).with(22, mark_tid).with(23, mark_color))
+}
+
+/// Op 8 de chaque personnage d'un compte membre d'une guilde (demandes d'adhésion exclues), par CID.
+pub async fn login_char_data(db: &Databases, account_id: u32) -> anyhow::Result<HashMap<u32, Vec<u8>>> {
+    let rows = db
+        .characters
+        .rows(
+            "SELECT m.character_id, m.`rank`, UNIX_TIMESTAMP(m.joined_at) AS joined, c.name, c.level, c.template_id, \
+             g.name AS guild, g.mark_tid, g.mark_color FROM guild_member m JOIN guild g ON g.id = m.guild_id \
+             JOIN characters c ON c.id = m.character_id WHERE c.account_id = ? AND c.deleted_at IS NULL AND m.`rank` <> ?",
+            (account_id, rank::JOIN_REQUEST),
+        )
+        .await?;
+    Ok(rows
+        .iter()
+        .map(|row| {
+            let m = Member {
+                cid: col(row, "character_id"),
+                name: col(row, "name"),
+                rank: col(row, "rank"),
+                joined_at: col::<Option<i64>>(row, "joined").unwrap_or(0),
+                level: col(row, "level"),
+                tid: col(row, "template_id"),
+                online: false,
+                leave_requested_at: None,
+            };
+            let name: String = col(row, "guild");
+            (m.cid, char_data_named(&name, col(row, "mark_tid"), col(row, "mark_color"), &m))
+        })
+        .collect())
 }
 
 /// Op 3 : un membre (ajouté ou mis à jour).

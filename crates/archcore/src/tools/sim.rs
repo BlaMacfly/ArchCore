@@ -462,6 +462,8 @@ impl TestClient {
 pub struct InWorld {
     pub world: TestClient,
     pub cid: u32,
+    /// Guilde du personnage d'après la liste des personnages (AGPMGUILD op 8 qui suit son paquet), s'il en a une.
+    pub login_guild: Option<String>,
     pub start: Vec3,
     /// Monstres reçus à l'entrée en jeu.
     pub monsters: Vec<SeenMonster>,
@@ -632,12 +634,27 @@ pub async fn enter_world_opts(cfg: &Config, user: &str, pass: &str, char_name: &
     println!("  personnages : {}", if names.is_empty() { "(aucun)".into() } else { names.join(", ") });
 
     login.send(lg, Fields::new(lg).with(0, login_op::CHAR_LIST)).await?;
+    let mut login_guild = None;
     loop {
         let p = login
-            .expect_where(|p| p.is(&schema::CHARACTER, None) || p.is(lg, Some(login_op::CHAR_LIST_FINISH)), 5000, "liste des personnages")
+            .expect_where(
+                |p| p.is(&schema::CHARACTER, None) || p.is(&schema::GUILD, Some(8)) || p.is(lg, Some(login_op::CHAR_LIST_FINISH)),
+                5000,
+                "liste des personnages",
+            )
             .await?;
         if p.ptype == lg.id {
             break;
+        }
+        if p.ptype == schema::GUILD.id {
+            let f = p.fields();
+            let member = decode_mini(&mini::GUILD_MEMBER, f.bytes(16).unwrap_or_default())?.text(0).unwrap_or_default();
+            let guild = f.text(2).unwrap_or_default();
+            println!("  guilde de {member} : {guild}");
+            if member == char_name {
+                login_guild = Some(guild);
+            }
+            continue;
         }
         let f = p.fields();
         let factors = decode_mini(&mini::CHAR_FACTORS, f.bytes(7).unwrap_or_default())?;
@@ -817,7 +834,7 @@ pub async fn enter_world_opts(cfg: &Config, user: &str, pass: &str, char_name: &
     println!("  niveau {level}, {} compétence(s) : {skills:?}", skills.len());
     println!("  entrée en jeu confirmée");
     println!("  quêtes : terminées {quests_done:?}, en cours {quests_active:?}");
-    Ok(InWorld { world, cid, start, monsters, npcs, level, bank_money, bank_size, items, quests_done, quests_active, quests_tracked, skills, language_ack, converts, durabilities, transform, rides, tid, effects, game_ms, time_speed, timer_at, server_time, item_keys })
+    Ok(InWorld { world, cid, login_guild, start, monsters, npcs, level, bank_money, bank_size, items, quests_done, quests_active, quests_tracked, skills, language_ack, converts, durabilities, transform, rides, tid, effects, game_ms, time_speed, timer_at, server_time, item_keys })
 }
 
 async fn client(user: &str, pass: &str, char_name: &str, commands: &[String]) -> anyhow::Result<()> {

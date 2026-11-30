@@ -71,7 +71,7 @@ jusqu'à un multiple de 8 octets.
 | 1 | ↔ | Identifiant et mot de passe (65 octets), puis réponse |
 | 3 | ↔ | Choix du monde ; réponse avec la race courante (champ 4 du mini `CHAR_INFO`) |
 | 4, 5 | → | Noms des personnages, puis fin de liste |
-| 6, 7 | ↔ | Demande de la liste ; un paquet personnage (type 2) par personnage, puis fin |
+| 6, 7 | ↔ | Demande de la liste ; un paquet personnage (type 2) par personnage, suivi de AGPMGUILD op 8 s'il est d'une guilde, puis fin |
 | 10 | ↔ | Écran de création : modèles de base, puis confirmation |
 | 11, 12 | ↔ | Création d'un personnage |
 | 13 | ↔ | Suppression d'un personnage |
@@ -81,6 +81,12 @@ jusqu'à un multiple de 8 octets.
 La race envoyée par l'op 3 compte : le bouton « Créer » du client n'envoie l'op 10 que pour la race
 1 ou 2. Avec 0, l'écran de création reste en chargement. Les modèles de l'écran de création
 reçoivent des CID à part, à partir de `0x7F000000`, pour ne jamais croiser un vrai personnage.
+
+L'écran de sélection d'Archonia écrit sous le personnage du centre son XP (`LoginSlotCharExp` et pourcentage du
+niveau, `FUN_1405a38a0`), sa guilde (`FUN_1405a3b10`, sinon `sysstr` 762 « No Guild ») et sa ligne de hors-la-loi
+(`FUN_1405a3f70` : palier 1, 2, 3 à 40, 60, 100 points de meurtrier, puis les points, facteur d'état 11). La guilde
+vient de l'op 8 de guilde (`CHAR_DATA`) que le serveur envoie après le paquet du personnage : Archonia
+(`FUN_1401fa8b0`) retrouve le personnage par le nom du membre (champ 16) et y inscrit le nom de la guilde (champ 2).
 
 La liste des mondes passe par le type 0x18 (AgpmWorld), au format `Nom=Groupe=0=Statut=Drapeau;…`.
 

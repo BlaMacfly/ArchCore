@@ -70,7 +70,7 @@ Blowfish works on little-endian 32-bit words, and data is zero-padded to a multi
 | 1 | ↔ | User name and password (65 bytes), then the answer |
 | 3 | ↔ | World choice; the answer carries the current race (field 4 of the `CHAR_INFO` mini) |
 | 4, 5 | → | Character names, then end of list |
-| 6, 7 | ↔ | List request; one character packet (type 2) per character, then end |
+| 6, 7 | ↔ | List request; one character packet (type 2) per character, followed by AGPMGUILD op 8 when it is in a guild, then end |
 | 10 | ↔ | Creation screen: base models, then confirmation |
 | 11, 12 | ↔ | Character creation |
 | 13 | ↔ | Character deletion |
@@ -80,6 +80,12 @@ Blowfish works on little-endian 32-bit words, and data is zero-padded to a multi
 The race sent with op 3 matters: the client's "Create" button only sends op 10 for race 1 or 2.
 With 0, the creation screen keeps loading forever. Creation-screen models get their own CIDs,
 starting at `0x7F000000`, so they never collide with a real character.
+
+Archonia's selection screen writes, under the centre character, its XP (`LoginSlotCharExp` and the level
+percentage, `FUN_1405a38a0`), its guild (`FUN_1405a3b10`, otherwise `sysstr` 762 "No Guild") and its villain line
+(`FUN_1405a3f70`: tier 1, 2, 3 at 40, 60, 100 murderer points, then the points, status factor 11). The guild comes
+from the guild op 8 (`CHAR_DATA`) the server sends after the character packet: Archonia (`FUN_1401fa8b0`) finds the
+character by the member name (field 16) and stores the guild name (field 2).
 
 The world list goes through type 0x18 (AgpmWorld), formatted as `Name=Group=0=Status=Flag;…`.
 

@@ -49,6 +49,8 @@ pub async fn guild_lead(ua: &str, pa: &str, ca: &str, ub: &str, pb: &str, cb: &s
     step(&format!("{ca} se reconnecte : rangs relus"));
     drop(a);
     let mut a = enter_world(&cfg, ua, pa, ca, "A-").await?;
+    anyhow::ensure!(a.login_guild.as_deref() == Some(LEAD_NAME), "guilde de la liste des personnages : {:?}", a.login_guild);
+    println!("  ✓ liste des personnages : op 8, guilde {LEAD_NAME}");
     let back = a.world.expect_where(gop(0), 3000, "guilde à l'entrée").await?;
     anyhow::ensure!(back.fields().text(3).as_deref() == Some(cb) && back.int(7) == Some(60), "chef {:?}, taille {:?}", back.fields().text(3), back.int(7));
     println!("  ✓ chef {cb}, 60 places");

@@ -6,7 +6,8 @@
 //!   AGPMLOGIN      op 0  HASHKEY     → clé de 8 caractères (chiffrement RC4 du compte/mot de passe)
 //!                  op 1  USER_LOGIN  → op 1 (succès) ou op 15 LOGIN_RESULT (échec)
 //!                  op 3  UNION_INFO  → op 3, puis op 4 par personnage, puis op 5
-//!                  op 6  CHAR_LIST   → paquet AGPMCHARACTER par personnage, puis op 7
+//!                  op 6  CHAR_LIST   → paquet AGPMCHARACTER par personnage (suivi de AGPMGUILD op 8 s'il est
+//!                                      d'une guilde : ligne « guilde » de l'écran de sélection), puis op 7
 //!                  op 10 CHAR_CREATION_ENTER → personnages de base, puis op 10
 //!                  op 11 CREATE_CHAR → op 11, paquet personnage, op 12
 //!                  op 13 DELETE_CHAR → op 13
@@ -24,6 +25,7 @@ use archcore_net::{build_mini, decode_mini, Fields, Packet};
 use async_trait::async_trait;
 use rand::Rng;
 use sha2::{Digest, Sha256};
+use std::collections::HashMap;
 use std::sync::{Arc, RwLock};
 
 const MAX_CHARACTERS: usize = 3;
@@ -111,7 +113,7 @@ impl Service for Arc<LoginService> {
         t == ptype::WORLD || t == ptype::LOGIN || t == ptype::RETURN_TO_LOGIN || t == ptype::ARCHCORE_EXT
     }
     fn connect(&self, _session: &SessionHandle) -> Box<dyn Connection> {
-        Box::new(LoginConn { svc: self.clone(), hash_key: None, account: None, characters: Vec::new(), world: String::new(), returning: false })
+        Box::new(LoginConn { svc: self.clone(), hash_key: None, account: None, characters: Vec::new(), guilds: HashMap::new(), world: String::new(), returning: false })
     }
 }
 
@@ -120,6 +122,8 @@ struct LoginConn {
     hash_key: Option<String>,
     account: Option<(u32, String)>,
     characters: Vec<CharacterRow>,
+    /// Op 8 de guilde des personnages du compte membres d'une guilde, par CID.
+    guilds: HashMap<u32, Vec<u8>>,
     world: String,
     /// Retour à la sélection des personnages (AgpmReturnToLogin op 6 accepté) : l'op 7 suit la connexion réussie.
     returning: bool,
@@ -312,6 +316,10 @@ impl LoginConn {
             .rows("SELECT * FROM characters WHERE account_id = ? AND deleted_at IS NULL ORDER BY slot", (*id,))
             .await?;
         self.characters = rows.iter().map(CharacterRow::from_row).collect();
+        self.guilds = crate::world::guild::login_char_data(&self.svc.db, *id).await.unwrap_or_else(|e| {
+            warn!("[login] guildes des personnages non lues : {e}");
+            HashMap::new()
+        });
         Ok(())
     }
 
@@ -356,6 +364,9 @@ impl LoginConn {
         }
         for ch in &self.characters {
             s.send_raw(self.character_packet(ch, 0, 0)?);
+            if let Some(p) = self.guilds.get(&ch.id) {
+                s.send_raw(p.clone());
+            }
         }
         let user = self.account.as_ref().map(|a| a.1.clone()).unwrap_or_default();
         s.send(&schema::LOGIN, login(|f| f.with(0, login_op::CHAR_LIST_FINISH).with(2, user.as_str()).with(6, 0)));
