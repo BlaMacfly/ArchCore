@@ -275,8 +275,10 @@ ARCHCORE_CONF_DIR=config/test archcore sim mail [userA passA charA userB passB c
 
 `sim buddy` (GmTest GM, SimA; lists wiped in the database at the start and at the end): empty lists on entry (op 9),
 local ignore file sent by GmTest (op 15: SimB), server refusals (oneself code 4, unknown name code 2, "Buddy"
-relation code 12, SimA's "refuse friend requests" option: op 3 at once), request accepted (op 1 on both sides,
-online), duplicate (code 1), the friend's region (op 7); SimA reconnects (op 6 offline then online, list read back
+relation without being friends code 12, SimA's "refuse friend requests" option: op 3 at once), request accepted
+(op 1 on both sides, online), duplicate (code 1), the friend's region (op 7); "Buddy" relation (test server with
+`Mentor.MentorMinLevel` 1 and `Mentor.MenteeMaxLevel` 200): offer refused (op 13), accepted (op 12: 2 for GmTest, 1
+for SimA), second offer refused (code 12), end asked by SimA (op 11 to both); SimA reconnects (op 6 offline then online, list read back
 from the database), removes GmTest (on its side only) and ignores it with "Block Chat" and "Block Trade": whisper not
 delivered, trade refused (op 25); party invitation received, then refused (op 14) with "Block Invites"; boxes
 unticked, the whisper gets through; GmTest comes back and finds its friend and the ignored SimB. `sim mail` (GmTest

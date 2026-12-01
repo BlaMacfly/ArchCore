@@ -1709,9 +1709,13 @@ de 33 octets à la suite (CHAR[990]), 4 30 drapeaux (`UINT32`).
 | 5 | client, serveur | Cases de blocage d'un ignoré |
 | 6 | serveur | État en ligne d'un joueur de la liste (bit 0x00100000) ; le client ne fait que changer l'icône |
 | 7 | client, serveur | Détail d'un ami : sa région (champ 4, RegionTemplate ; -1 hors ligne) |
-| 8 | serveur | Résultat (champ 6) : 1 déjà dans une liste, 2 hors ligne ou inconnu, 3 liste pleine, 4 soi-même ou nom invalide, 12 demande « Buddy » invalide |
+| 8 | serveur | Résultat (champ 6) : 1 déjà dans une liste, 2 hors ligne ou inconnu, 3 liste pleine, 4 soi-même ou nom invalide, 12 demande « Buddy » invalide (`MentorInvalidProcess`), 14 personnage inapte (`MentorNotInviteBuddy`) |
 | 9 | serveur | Fin de la liste initiale : le client relit `Ini\IgnoreList.txt` et envoie l'op 15 |
-| 10 à 14 | | Relation « Buddy » (mentor et disciple) : reportée ; l'op 10 reçoit le code 12 |
+| 10 | client, serveur | Relation « Buddy » : proposition à un ami ; relayée à lui (nom du mentor candidat, champ 5 = 1) |
+| 11 | client, serveur | Fin de la relation, demandée par l'un ou l'autre ; envoyée aux deux (champ 5 = 0, « MentorDelete ») |
+| 12 | client, serveur | Proposition acceptée ; envoyée aux deux avec la relation (2 chez le mentor, 1 chez le disciple, « MentorRequestAccept ») |
+| 13 | client, serveur | Proposition refusée ; relayée au mentor candidat (le client n'y réagit pas) |
+| 14 | client, serveur | Ouvre la fenêtre `UI_MentorBuddy` |
 | 15 | client | Ignorés du fichier local du client (30 au plus) |
 
 À l'entrée en jeu, ArchCore envoie une op 1 par entrée (amis avec l'état en ligne, ignorés avec leurs blocages),
@@ -1725,6 +1729,17 @@ d'ami » (bit 0x80 de l'op 0x11) renvoie aussitôt l'op 3. Les blocages s'appliq
 ignoré « Block Chat » non transmis (l'auteur voit son message comme d'habitude, comme avec le filtre du client) ;
 demande d'échange (« Block Trade ») et invitations de groupe et de guilde (« Block Invites ») refusées avec le message
 des options (voir plus haut). En base : `character_buddy`.
+
+**Relation « Buddy »** (mentor et disciple, fenêtre `UI_MentorBuddy`, même protocole dans Archonia et le client de
+l'épisode 8) : la liste est celle des amis, avec la relation de chacun (champ 5 : 0 aucune, 1 mon mentor, 2 mon
+disciple ; « O » / « X » dans la fenêtre). Le bouton propose la relation (« Invite », confirmation
+`MentorRequestConfirm`, op 10) ou la rompt (« Break », `MentorDeleteConfirm`, op 11) ; celui qui reçoit l'op 10
+répond par l'op 12 ou 13. Le serveur d'origine lisait ses règles dans un fichier `MentorConstrict` (`MaxMenteeNumber`,
+`LimitMentorLevel`, `LimitMenteeLevel`, `DownLimitMenteeLevel`) absent des données ; le constructeur d'AgpmBuddy
+d'Archonia les met à 0 disciple et à un mentor de niveau 200 (relation fermée). Choix d'ArchCore : celui qui invite
+devient le mentor ; il faut être amis des deux côtés, en ligne, sans relation entre eux ; règles `Mentor.*` (voir la
+configuration ; sinon code 14, les autres refus code 12) ; retirer l'ami met fin à la relation ; aucun avantage de jeu
+(aucun n'est connu). Colonne `relation` de `character_buddy`.
 
 ## Courrier (type 0x2D, AgpmMailBox)
 

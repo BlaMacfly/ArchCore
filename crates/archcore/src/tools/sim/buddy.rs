@@ -2,8 +2,10 @@
 //!
 //! Listes vidées en base. Les deux joueurs entrent au même endroit : listes vides (op 9), le MJ envoie le fichier
 //! local d'ignorés (op 15, SimB). Refus : soi-même (code 4), nom inconnu (code 2), option « refus d'ami » de l'autre
-//! (op 3) ; relation Buddy reportée (code 12). Demande acceptée : op 1 des deux côtés, doublon (code 1), région de
-//! l'ami (op 7). L'ami se reconnecte : op 6 hors ligne, puis en ligne. Il retire le MJ (chez lui
+//! (op 3) ; relation Buddy sans être amis (code 12). Demande acceptée : op 1 des deux côtés, doublon (code 1), région
+//! de l'ami (op 7). Relation Buddy (serveur de test à `Mentor.MentorMinLevel` 1 et `Mentor.MenteeMaxLevel` 200) :
+//! proposition refusée (op 13), puis acceptée (op 12 : 2 chez le mentor, 1 chez le disciple), seconde proposition
+//! refusée (code 12), fin demandée par le disciple (op 11 aux deux, relation 0). L'ami se reconnecte : op 6 hors ligne, puis en ligne. Il retire le MJ (chez lui
 //! seulement) et l'ignore avec « Block Chat » et « Block Trade » : chuchotement non transmis, échange refusé
 //! (op 25) ; invitation de groupe acceptée tant que « Block Invites » n'est pas coché, refusée ensuite (op 14). Cases
 //! décochées : le chuchotement passe. Le MJ revient : son ami et l'ignoré repris du fichier local. Listes vidées à la fin.
@@ -103,7 +105,7 @@ pub async fn run(ua: &str, pa: &str, ca: &str, ub: &str, pb: &str, cb: &str) -> 
     a.world.send(bd, buddy(buddy_op::REQUEST, acid, "Personne", buddy_flag::FRIEND)).await?;
     expect_code(&mut a, buddy_result::OFFLINE_OR_UNKNOWN, "nom inconnu").await?;
     a.world.send(bd, buddy(buddy_op::MENTOR_REQUEST, acid, cb, buddy_flag::FRIEND)).await?;
-    expect_code(&mut a, buddy_result::MENTOR_INVALID, "relation Buddy (reportée)").await?;
+    expect_code(&mut a, buddy_result::MENTOR_INVALID, "relation Buddy sans être amis").await?;
     b.world.send(c, Fields::new(c).with(0, 0x11).with(1, bcid).with(22, 0x80)).await?;
     b.world.expect_where(|q| q.is(c, Some(0x11)), 3000, "option « refus d'ami »").await?;
     a.world.send(bd, buddy(buddy_op::REQUEST, acid, cb, buddy_flag::FRIEND)).await?;
@@ -131,6 +133,31 @@ pub async fn run(ua: &str, pa: &str, ca: &str, ub: &str, pb: &str, cb: &str) -> 
     let detail = a.world.expect_where(is_buddy(buddy_op::REGION), 3000, "région de l'ami (op 7)").await?;
     anyhow::ensure!(detail.int(4).is_some_and(|r| r >= 0), "région {:?}", detail.int(4));
     println!("  ✓ op 7 : région {}", detail.int(4).unwrap_or(-1));
+
+    step(&format!("relation Buddy : {ca} propose d'être le mentor de {cb}"));
+    a.world.send(bd, buddy(buddy_op::MENTOR_REQUEST, acid, cb, buddy_flag::FRIEND)).await?;
+    let ask = b.world.expect_where(is_buddy(buddy_op::MENTOR_REQUEST), 3000, "proposition reçue (op 10)").await?;
+    anyhow::ensure!(ask.fields().text(2).as_deref() == Some(ca) && ask.int(5) == Some(1), "op 10 : {:?}, relation {:?}", ask.fields().text(2), ask.int(5));
+    b.world.send(bd, buddy(buddy_op::MENTOR_REJECT, bcid, ca, buddy_flag::FRIEND).with(5, 1)).await?;
+    let no = a.world.expect_where(is_buddy(buddy_op::MENTOR_REJECT), 3000, "refus (op 13)").await?;
+    anyhow::ensure!(no.fields().text(2).as_deref() == Some(cb), "op 13 de {:?}", no.fields().text(2));
+    println!("  ✓ op 10 chez {cb} (relation 1), refus : op 13 chez {ca}");
+    a.world.send(bd, buddy(buddy_op::MENTOR_REQUEST, acid, cb, buddy_flag::FRIEND)).await?;
+    b.world.expect_where(is_buddy(buddy_op::MENTOR_REQUEST), 3000, "seconde proposition").await?;
+    b.world.send(bd, buddy(buddy_op::MENTOR_ACCEPT, bcid, ca, buddy_flag::FRIEND).with(5, 1)).await?;
+    for (w, other, rel) in [(&mut a, cb, 2), (&mut b, ca, 1)] {
+        let ok = w.world.expect_where(is_buddy(buddy_op::MENTOR_ACCEPT), 3000, "relation établie (op 12)").await?;
+        anyhow::ensure!(ok.fields().text(2).as_deref() == Some(other) && ok.int(5) == Some(rel), "op 12 : {:?}, relation {:?}", ok.fields().text(2), ok.int(5));
+    }
+    println!("  ✓ op 12 : {cb} disciple de {ca} (2 / 1)");
+    a.world.send(bd, buddy(buddy_op::MENTOR_REQUEST, acid, cb, buddy_flag::FRIEND)).await?;
+    expect_code(&mut a, buddy_result::MENTOR_INVALID, "relation déjà établie").await?;
+    b.world.send(bd, buddy(buddy_op::MENTOR_END, bcid, ca, buddy_flag::FRIEND).with(5, 1)).await?;
+    for (w, other) in [(&mut a, cb), (&mut b, ca)] {
+        let end = w.world.expect_where(is_buddy(buddy_op::MENTOR_END), 3000, "fin de la relation (op 11)").await?;
+        anyhow::ensure!(end.fields().text(2).as_deref() == Some(other) && end.int(5) == Some(0), "op 11 : {:?}, relation {:?}", end.fields().text(2), end.int(5));
+    }
+    println!("  ✓ seconde proposition : code 12 ; fin par {cb} : op 11 aux deux (relation 0)");
 
     // Une connexion coupée garde le personnage 60 s (reconnexion) : la nouvelle entrée du compte le fait sortir.
     step(&format!("{cb} se reconnecte : il sort du monde puis y revient"));

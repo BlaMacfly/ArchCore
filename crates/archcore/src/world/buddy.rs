@@ -18,8 +18,22 @@
 //! demandeur seulement, un même personnage dans une seule des deux listes, 30 entrées par liste, noms comparés sans
 //! casse. Les blocages d'un ignoré s'appliquent au serveur : chuchotement non transmis (sans rien dire à l'auteur,
 //! comme le filtre du client), demande d'échange, invitations de groupe et de guilde refusées avec le message des
-//! options (`option_flags.rs`). La relation « Buddy » (mentor, ops 10 à 14) est reportée : l'op 10 reçoit le code 12
-//! (« Request was Invalid »), les autres sont ignorées. En base : `character_buddy`.
+//! options (`option_flags.rs`). En base : `character_buddy`.
+//!
+//! Relation « Buddy » (mentor et disciple), entre deux amis ; champ 5 de chaque entrée, vu du propriétaire : 0 aucune,
+//! 1 mon mentor, 2 mon disciple (le client d'Archonia compte ses disciples par la valeur 2, `FUN_1402acc70`) :
+//! ```text
+//!   Demande   A → op 10 (nom de B)        B ← op 10 (nom de A, champ 5 = 1)  ; A ← op 8 code 12 ou 14
+//!   Réponse   B → op 12 (nom de A) accepte : A ← op 12 (B, 2), B ← op 12 (A, 1) (« MentorRequestAccept »)
+//!             B → op 13 (nom de A) refuse  : A ← op 13 (B) (le client n'y réagit pas)
+//!   Fin       → op 11 (nom)               ← op 11 aux deux, champ 5 = 0 (« MentorDelete »)
+//!   Fenêtre   → op 14                     ← op 14 (`UI_MentorBuddy`, `FUN_140737840`)
+//! ```
+//! Choix d'ArchCore (règles du serveur d'origine inconnues) : celui qui invite devient le mentor ; il faut être amis des
+//! deux côtés, en ligne, sans relation entre eux ; le mentor a le niveau `Mentor.MentorMinLevel` et moins de
+//! `Mentor.MaxMentees` disciples, le disciple un niveau entre `Mentor.MenteeMinLevel` et `Mentor.MenteeMaxLevel` et pas
+//! de mentor (sinon code 14 « MentorNotInviteBuddy », les autres refus code 12) ; la fin se demande des deux côtés (texte
+//! `MentorDeleteConfirm` du client) et retirer l'ami met fin à la relation ; aucun avantage de jeu.
 
 use super::{find_character, option_flags, WorldCtx, WorldState};
 use crate::db::{col, Databases};
@@ -59,6 +73,15 @@ pub struct Buddies {
     pub requests: HashSet<u32>,
     /// Liste du fichier local (op 15) déjà fusionnée pendant cette session.
     pub merged: bool,
+    /// Demandes de relation « Buddy » reçues sans réponse (CID des mentors candidats).
+    pub mentor_requests: HashSet<u32>,
+}
+
+/// Relation « Buddy » d'une entrée (champ 5), vue du propriétaire de la liste.
+pub mod relation {
+    pub const NONE: u16 = 0;
+    pub const MY_MENTOR: u16 = 1;
+    pub const MY_MENTEE: u16 = 2;
 }
 
 impl Buddies {
@@ -91,6 +114,20 @@ impl Buddies {
     /// Entrées de la liste d'amis (`friends`) ou d'ignorés.
     pub fn count(&self, friends: bool) -> usize {
         self.entries.iter().filter(|e| e.is_friend() == friends).count()
+    }
+
+    /// Disciples de ce joueur.
+    pub fn mentees(&self) -> usize {
+        self.entries.iter().filter(|e| e.relation == relation::MY_MENTEE).count()
+    }
+
+    pub fn has_mentor(&self) -> bool {
+        self.entries.iter().any(|e| e.relation == relation::MY_MENTOR)
+    }
+
+    /// Ami `cid` (entrée « ami »), si présent.
+    pub fn friend(&self, cid: u32) -> Option<&Entry> {
+        self.entries.iter().find(|e| e.cid == cid && e.is_friend())
     }
 
     /// `cid` est-il un ignoré dont l'entrée porte le blocage `bit` ?
@@ -178,8 +215,11 @@ pub async fn on_packet(ctx: &WorldCtx, st: &mut WorldState, sid: u32, p: &Packet
             let list = decode_packet(&schema::BUDDY_LIST, &p.raw).map(|l| list_entries(&l.fields)).unwrap_or_default();
             merge_list(ctx, st, sid, &list).await?;
         }
-        // Relation « Buddy » (mentor) : reportée.
-        buddy_op::MENTOR_REQUEST => send_result(st, sid, buddy_result::MENTOR_INVALID),
+        buddy_op::MENTOR_REQUEST => mentor_request(ctx, st, sid, &name),
+        buddy_op::MENTOR_ACCEPT => mentor_accept(ctx, st, sid, &name).await?,
+        buddy_op::MENTOR_REJECT => mentor_reject(st, sid, &name),
+        buddy_op::MENTOR_END => mentor_end(ctx, st, sid, &name).await?,
+        buddy_op::MENTOR_OPEN => send(st, sid, base(buddy_op::MENTOR_OPEN, st.players[&sid].ch.id)),
         op => debug!("[amis] #{sid} op {op} ignorée"),
     }
     Ok(())
@@ -298,11 +338,14 @@ async fn add_ignored(ctx: &WorldCtx, st: &mut WorldState, sid: u32, name: &str, 
     Ok(())
 }
 
-/// Op 4 : retrait d'un ami ou d'un ignoré, chez le demandeur seulement.
+/// Op 4 : retrait d'un ami ou d'un ignoré, chez le demandeur seulement ; une relation « Buddy » avec lui prend fin.
 async fn remove(ctx: &WorldCtx, st: &mut WorldState, sid: u32, name: &str) -> anyhow::Result<()> {
     let me = &st.players[&sid];
     let Some(e) = me.buddies.find(name).cloned() else { return Ok(()) };
     let my_cid = me.ch.id;
+    if e.relation != relation::NONE {
+        end_relation(ctx, st, sid, &e).await?;
+    }
     ctx.db.characters.exec("DELETE FROM character_buddy WHERE character_id = ? AND other_id = ?", (my_cid, e.cid)).await?;
     st.players.get_mut(&sid).unwrap().buddies.entries.retain(|x| x.cid != e.cid);
     send(st, sid, entry_fields(buddy_op::REMOVE, my_cid, &e, online(st, e.cid)));
@@ -363,6 +406,117 @@ async fn merge_list(ctx: &WorldCtx, st: &mut WorldState, sid: u32, list: &[(Stri
     Ok(())
 }
 
+/// Règles de la relation : `mentor` (niveau, disciples) et `mentee` (niveau, pas de mentor).
+pub fn mentor_eligible(cfg: &crate::config::WorldConfig, mentor_level: i32, mentees: usize, mentee_level: i32, mentee_has_mentor: bool) -> bool {
+    i64::from(mentor_level) >= cfg.mentor_min_level
+        && (mentees as i64) < cfg.mentor_max_mentees
+        && (cfg.mentee_min_level..=cfg.mentee_max_level).contains(&i64::from(mentee_level))
+        && !mentee_has_mentor
+}
+
+/// Les deux joueurs en jeu, amis l'un de l'autre et sans relation : (sid de l'autre, son CID, son nom).
+fn mentor_pair(st: &WorldState, sid: u32, name: &str) -> Option<(u32, u32, String)> {
+    let me = &st.players[&sid];
+    let e = me.buddies.find(name).filter(|e| e.is_friend() && e.relation == relation::NONE)?;
+    let osid = *st.by_cid.get(&e.cid)?;
+    let other = st.players.get(&osid).filter(|o| o.in_game)?;
+    other.buddies.friend(me.ch.id).filter(|x| x.relation == relation::NONE)?;
+    Some((osid, other.ch.id, other.ch.name.clone()))
+}
+
+/// Op 10 : `sid` propose d'être le mentor de son ami `name`.
+fn mentor_request(ctx: &WorldCtx, st: &mut WorldState, sid: u32, name: &str) {
+    let Some((osid, ocid, oname)) = mentor_pair(st, sid, name) else {
+        return send_result(st, sid, buddy_result::MENTOR_INVALID);
+    };
+    let (me, other) = (&st.players[&sid], &st.players[&osid]);
+    if !mentor_eligible(&ctx.config.world, me.ch.level, me.buddies.mentees(), other.ch.level, other.buddies.has_mentor()) {
+        return send_result(st, sid, buddy_result::MENTOR_NOT_ELIGIBLE);
+    }
+    let (my_cid, my_name) = (me.ch.id, me.ch.name.clone());
+    st.players.get_mut(&osid).unwrap().buddies.mentor_requests.insert(my_cid);
+    let entry = Entry { cid: my_cid, name: my_name.clone(), flags: buddy_flag::FRIEND, relation: relation::MY_MENTOR };
+    send(st, osid, entry_fields(buddy_op::MENTOR_REQUEST, ocid, &entry, true));
+    info!("[amis] {my_name} propose d'être le mentor de {oname}");
+}
+
+/// Op 12 : `sid` accepte `name` pour mentor ; règles revues au moment de la réponse.
+async fn mentor_accept(ctx: &WorldCtx, st: &mut WorldState, sid: u32, name: &str) -> anyhow::Result<()> {
+    let Some((msid, mcid, mname)) = mentor_pair(st, sid, name) else {
+        send_result(st, sid, buddy_result::MENTOR_INVALID);
+        return Ok(());
+    };
+    if !st.players.get_mut(&sid).unwrap().buddies.mentor_requests.remove(&mcid) {
+        return Ok(());
+    }
+    let (me, mentor) = (&st.players[&sid], &st.players[&msid]);
+    if !mentor_eligible(&ctx.config.world, mentor.ch.level, mentor.buddies.mentees(), me.ch.level, me.buddies.has_mentor()) {
+        send_result(st, msid, buddy_result::MENTOR_NOT_ELIGIBLE);
+        send_result(st, sid, buddy_result::MENTOR_INVALID);
+        return Ok(());
+    }
+    let (my_cid, my_name) = (me.ch.id, me.ch.name.clone());
+    for (owner_sid, owner, other, rel) in [(sid, my_cid, mcid, relation::MY_MENTOR), (msid, mcid, my_cid, relation::MY_MENTEE)] {
+        ctx.db.characters.exec("UPDATE character_buddy SET relation = ? WHERE character_id = ? AND other_id = ?", (rel, owner, other)).await?;
+        let p = st.players.get_mut(&owner_sid).unwrap();
+        if let Some(e) = p.buddies.entries.iter_mut().find(|e| e.cid == other) {
+            e.relation = rel;
+            let e = e.clone();
+            send(st, owner_sid, entry_fields(buddy_op::MENTOR_ACCEPT, owner, &e, true));
+        }
+    }
+    info!("[amis] {mname} devient le mentor de {my_name}");
+    Ok(())
+}
+
+/// Op 13 : `sid` refuse la proposition de `name`.
+fn mentor_reject(st: &mut WorldState, sid: u32, name: &str) {
+    let Some(asid) = st.by_name(name) else { return };
+    let acid = st.players[&asid].ch.id;
+    let me = st.players.get_mut(&sid).unwrap();
+    if !me.buddies.mentor_requests.remove(&acid) {
+        return;
+    }
+    let (my_cid, my_name) = (me.ch.id, me.ch.name.clone());
+    let entry = Entry { cid: my_cid, name: my_name.clone(), flags: buddy_flag::FRIEND, relation: relation::NONE };
+    send(st, asid, entry_fields(buddy_op::MENTOR_REJECT, acid, &entry, true));
+    info!("[amis] {my_name} refuse {name} pour mentor");
+}
+
+/// Op 11 : fin de la relation avec `name`, demandée par l'un ou l'autre.
+async fn mentor_end(ctx: &WorldCtx, st: &mut WorldState, sid: u32, name: &str) -> anyhow::Result<()> {
+    let Some(e) = st.players[&sid].buddies.find(name).filter(|e| e.relation != relation::NONE).cloned() else {
+        send_result(st, sid, buddy_result::MENTOR_INVALID);
+        return Ok(());
+    };
+    end_relation(ctx, st, sid, &e).await
+}
+
+/// Relation entre `sid` et l'entrée `e` remise à 0 des deux côtés (en base même hors ligne), op 11 aux joueurs en jeu.
+async fn end_relation(ctx: &WorldCtx, st: &mut WorldState, sid: u32, e: &Entry) -> anyhow::Result<()> {
+    let (my_cid, my_name) = (st.players[&sid].ch.id, st.players[&sid].ch.name.clone());
+    ctx.db
+        .characters
+        .exec(
+            "UPDATE character_buddy SET relation = 0 WHERE (character_id = ? AND other_id = ?) OR (character_id = ? AND other_id = ?)",
+            (my_cid, e.cid, e.cid, my_cid),
+        )
+        .await?;
+    let other_sid = st.by_cid.get(&e.cid).copied();
+    for (owner_sid, owner, other) in [(Some(sid), my_cid, e.cid), (other_sid, e.cid, my_cid)] {
+        let Some(owner_sid) = owner_sid else { continue };
+        let Some(p) = st.players.get_mut(&owner_sid) else { continue };
+        if let Some(x) = p.buddies.entries.iter_mut().find(|x| x.cid == other) {
+            x.relation = relation::NONE;
+            let x = x.clone();
+            let shown = online(st, other);
+            send(st, owner_sid, entry_fields(buddy_op::MENTOR_END, owner, &x, shown));
+        }
+    }
+    info!("[amis] fin de la relation Buddy entre {my_name} et {}", e.name);
+    Ok(())
+}
+
 /// Entrée en jeu : les deux listes (op 1), la fin de liste (op 9), puis l'état en ligne chez ceux qui l'ont en ami.
 pub fn on_enter(st: &WorldState, sid: u32) {
     let Some(p) = st.players.get(&sid) else { return };
@@ -411,6 +565,19 @@ mod tests {
         assert!(!b.blocks(1, buddy_flag::BLOCK_TRADE), "un ami ne bloque rien");
         assert!(valid_name("Bob", "Alice") && !valid_name("alice", "Alice") && !valid_name("", "Alice"));
         assert!(!valid_name(&"x".repeat(33), "Alice"));
+    }
+
+    #[test]
+    fn regles_du_mentorat() {
+        let mut cfg = crate::config::WorldConfig::default();
+        (cfg.mentor_min_level, cfg.mentor_max_mentees, cfg.mentee_min_level, cfg.mentee_max_level) = (50, 3, 1, 30);
+        assert!(mentor_eligible(&cfg, 50, 2, 30, false));
+        assert!(!mentor_eligible(&cfg, 49, 0, 10, false), "mentor trop bas");
+        assert!(!mentor_eligible(&cfg, 60, 3, 10, false), "trois disciples déjà");
+        assert!(!mentor_eligible(&cfg, 60, 0, 31, false), "disciple trop haut");
+        assert!(!mentor_eligible(&cfg, 60, 0, 10, true), "disciple qui a déjà un mentor");
+        let b = Buddies { entries: vec![Entry { relation: relation::MY_MENTEE, ..entry(1, "A", buddy_flag::FRIEND) }, Entry { relation: relation::MY_MENTOR, ..entry(2, "B", buddy_flag::FRIEND) }], ..Default::default() };
+        assert_eq!((b.mentees(), b.has_mentor()), (1, true));
     }
 
     #[test]

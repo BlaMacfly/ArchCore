@@ -182,6 +182,17 @@ Guild.BattleReadySeconds = 180
 
 Guild.DestroyDelayHours = 24
 
+#    Mentor.MaxMentees, Mentor.MentorMinLevel, Mentor.MenteeMinLevel, Mentor.MenteeMaxLevel
+#        Relation « Buddy » (mentor et disciple) : nombre de disciples d'un mentor, niveau
+#        minimal du mentor, niveaux permis du disciple. Le serveur d'origine les lisait dans
+#        un fichier (MentorConstrict) absent des données : valeurs choisies par ArchCore.
+#        Défauts : 3, 50, 1, 30
+
+Mentor.MaxMentees = 3
+Mentor.MentorMinLevel = 50
+Mentor.MenteeMinLevel = 1
+Mentor.MenteeMaxLevel = 30
+
 #    PvP.MurdererPointsPerKill
 #        Points de meurtrier gagnés en tuant un joueur innocent de plus de 4 niveaux en
 #        dessous, après l'avoir attaqué en premier. Paliers : 40, 60 et 100 points. La

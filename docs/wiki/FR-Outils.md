@@ -279,8 +279,10 @@ ARCHCORE_CONF_DIR=config/test archcore sim mail [compteA mdpA persoA compteB mdp
 
 `sim buddy` (GmTest MJ, SimA ; listes vidées en base au début et à la fin) : listes vides à l'entrée (op 9), fichier
 local d'ignorés envoyé par GmTest (op 15 : SimB), refus du serveur (soi-même code 4, nom inconnu code 2, relation
-« Buddy » code 12, option « refus d'ami » de SimA : op 3 aussitôt), demande acceptée (op 1 des deux côtés, en ligne),
-doublon (code 1), région de l'ami (op 7) ; SimA se reconnecte (op 6 hors ligne puis en ligne, liste relue de la base),
+« Buddy » sans être amis code 12, option « refus d'ami » de SimA : op 3 aussitôt), demande acceptée (op 1 des deux
+côtés, en ligne), doublon (code 1), région de l'ami (op 7) ; relation « Buddy » (serveur de test à
+`Mentor.MentorMinLevel` 1 et `Mentor.MenteeMaxLevel` 200) : proposition refusée (op 13), acceptée (op 12 : 2 chez
+GmTest, 1 chez SimA), seconde proposition refusée (code 12), fin demandée par SimA (op 11 aux deux) ; SimA se reconnecte (op 6 hors ligne puis en ligne, liste relue de la base),
 retire GmTest (chez lui seulement) et l'ignore avec « Block Chat » et « Block Trade » : chuchotement non transmis,
 échange refusé (op 25) ; invitation de groupe reçue, puis refusée (op 14) avec « Block Invites » ; cases décochées,
 le chuchotement passe ; GmTest revient et retrouve son ami et l'ignoré SimB. `sim mail` (GmTest MJ, SimA ;

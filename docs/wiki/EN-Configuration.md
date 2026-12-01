@@ -50,6 +50,9 @@ unknown key (typo) is reported.
 | `World.SlowPacketMs` | `100` | A packet handled for longer (ms) under the world lock is logged as a "slow packet" (`paquet lent`), with the lock wait time; `0`: never |
 | `Guild.BattleReadySeconds` | `180` | Delay (s) between accepting a guild battle and its start; the client announces it in minutes. Archonia's data do not give it |
 | `Guild.DestroyDelayHours` | `24` | Minimum age (h) of a guild before it can be disbanded, otherwise code 46 ("Guild_DestroyFailTooEarly": 24 hours in the client's text); 0: no delay |
+| `Mentor.MaxMentees` | `3` | "Buddy" relation: most disciples per mentor. Original value unknown (server `MentorConstrict` file) |
+| `Mentor.MentorMinLevel` | `50` | "Buddy" relation: minimum level of the mentor (the inviting player). Original value unknown |
+| `Mentor.MenteeMinLevel`, `Mentor.MenteeMaxLevel` | `1`, `30` | "Buddy" relation: allowed levels of the disciple. Original values unknown |
 | `PvP.MurdererPointsPerKill` | `20` | Murderer points for killing an innocent more than 4 levels below, attacked first (thresholds 40, 60, 100). Original value unknown |
 | `PvP.RemissionPoints` | `2` | Murderer points removed by a remission with 10 letters of pardon, as the client announces |
 | `Item.WeaponWearChance` | `10` | Chance (%) that a wounding hit wears the weapon that dealt it by one point (ArchCore's choice; 0: no wear) |

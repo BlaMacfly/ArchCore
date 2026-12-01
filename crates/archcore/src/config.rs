@@ -64,6 +64,14 @@ pub struct WorldConfig {
     /// Âge (heures) en dessous duquel une guilde ne peut être dissoute (`Guild.DestroyDelayHours`, 24 : texte d'origine
     /// de `Guild_DestroyFailTooEarly`, code 46) ; 0 coupe la règle.
     pub guild_destroy_delay_hours: i64,
+    /// Relation « Buddy » (`MentorConstrict` du serveur d'origine, valeurs inconnues ; le constructeur d'AgpmBuddy
+    /// d'Archonia pose 0 disciple et un mentor de niveau 200, c'est-à-dire la relation fermée) : disciples par mentor
+    /// (`Mentor.MaxMentees`), niveau minimal du mentor (`Mentor.MentorMinLevel`), niveaux du disciple
+    /// (`Mentor.MenteeMinLevel` à `Mentor.MenteeMaxLevel`).
+    pub mentor_max_mentees: i64,
+    pub mentor_min_level: i64,
+    pub mentee_min_level: i64,
+    pub mentee_max_level: i64,
     /// Points de meurtrier gagnés par meurtre d'un innocent de plus de 4 niveaux en dessous, attaqué en premier
     /// (`PvP.MurdererPointsPerKill`, 20 ; valeur d'origine inconnue).
     pub pvp_murderer_points: u32,
@@ -454,6 +462,10 @@ impl Default for WorldConfig {
             slow_packet_ms: 100,
             guild_battle_ready_secs: 180,
             guild_destroy_delay_hours: 24,
+            mentor_max_mentees: 3,
+            mentor_min_level: 50,
+            mentee_min_level: 1,
+            mentee_max_level: 30,
             pvp_murderer_points: 20,
             pvp_remission_points: 2,
             item_weapon_wear_chance: 10.0,
@@ -787,6 +799,10 @@ fn read_world(s: &Settings, cfg: &mut Config) {
         slow_packet_ms: s.parse("World.SlowPacketMs", d.slow_packet_ms),
         guild_battle_ready_secs: s.parse("Guild.BattleReadySeconds", d.guild_battle_ready_secs),
         guild_destroy_delay_hours: s.parse("Guild.DestroyDelayHours", d.guild_destroy_delay_hours).max(0),
+        mentor_max_mentees: s.parse("Mentor.MaxMentees", d.mentor_max_mentees).max(0),
+        mentor_min_level: s.parse("Mentor.MentorMinLevel", d.mentor_min_level),
+        mentee_min_level: s.parse("Mentor.MenteeMinLevel", d.mentee_min_level),
+        mentee_max_level: s.parse("Mentor.MenteeMaxLevel", d.mentee_max_level),
         pvp_murderer_points: s.parse("PvP.MurdererPointsPerKill", d.pvp_murderer_points),
         pvp_remission_points: s.parse("PvP.RemissionPoints", d.pvp_remission_points),
         item_weapon_wear_chance: s.parse("Item.WeaponWearChance", d.item_weapon_wear_chance),
@@ -973,6 +989,10 @@ pub fn to_values(cfg: &Config, which: Which) -> Vec<(String, String)> {
             put("World.SlowPacketMs", w.slow_packet_ms.to_string());
             put("Guild.BattleReadySeconds", w.guild_battle_ready_secs.to_string());
             put("Guild.DestroyDelayHours", w.guild_destroy_delay_hours.to_string());
+            put("Mentor.MaxMentees", w.mentor_max_mentees.to_string());
+            put("Mentor.MentorMinLevel", w.mentor_min_level.to_string());
+            put("Mentor.MenteeMinLevel", w.mentee_min_level.to_string());
+            put("Mentor.MenteeMaxLevel", w.mentee_max_level.to_string());
             put("PvP.MurdererPointsPerKill", w.pvp_murderer_points.to_string());
             put("PvP.RemissionPoints", w.pvp_remission_points.to_string());
             put("Item.WeaponWearChance", fmt_num(w.item_weapon_wear_chance));

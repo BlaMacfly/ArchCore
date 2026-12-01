@@ -2051,6 +2051,9 @@ pub mod buddy_op {
     pub const END_OF_LIST: i64 = 9;
     /// Relation « Buddy » (mentor) : 10 demande, 11 fin, 12 acceptée, 13 refusée, 14 ouvrir la fenêtre.
     pub const MENTOR_REQUEST: i64 = 10;
+    pub const MENTOR_END: i64 = 11;
+    pub const MENTOR_ACCEPT: i64 = 12;
+    pub const MENTOR_REJECT: i64 = 13;
     pub const MENTOR_OPEN: i64 = 14;
     /// Client : ignorés de `Ini\IgnoreList.txt` (schéma `BUDDY_LIST`).
     pub const LIST: i64 = 15;
@@ -2080,6 +2083,8 @@ pub mod buddy_result {
     pub const INVALID: i64 = 4;
     /// Demande Buddy invalide (`MentorInvalidProcess`).
     pub const MENTOR_INVALID: i64 = 12;
+    /// Personnage inapte à inviter un Buddy (`MentorNotInviteBuddy`).
+    pub const MENTOR_NOT_ELIGIBLE: i64 = 14;
 }
 
 /// Opérations d'AgpmAuction (champ 0). Archonia n'a pas d'op « SELECT » : la recherche est l'op 12.
