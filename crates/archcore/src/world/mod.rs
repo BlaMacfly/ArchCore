@@ -62,6 +62,7 @@ pub mod equipment;
 pub mod evolution;
 pub mod gacha;
 pub mod gm;
+pub mod compensation;
 pub mod guild;
 pub mod heroic;
 pub mod items;
@@ -556,7 +557,11 @@ impl Connection for WorldConn {
                 match p.int(0).unwrap_or(-1) {
                     char_mgr_op::GAME_ENTER => game_enter(ctx, &mut st, s, &p).await?,
                     char_mgr_op::KEEPALIVE => {}
-                    char_mgr_op::ENTER_WORLD => enter_world(ctx, &mut st, s),
+                    char_mgr_op::ENTER_WORLD => {
+                        enter_world(ctx, &mut st, s);
+                        // Compensation retenue pour ce personnage à l'écran de sélection (compensation.rs).
+                        compensation::on_enter(ctx, &mut st, s.id()).await?;
+                    }
                     op => warn!("[world] #{} AGSMCHARMANAGER op {op} non géré", s.id()),
                 }
             }

@@ -76,6 +76,16 @@ Blowfish works on little-endian 32-bit words, and data is zero-padded to a multi
 | 13 | ↔ | Character deletion |
 | 8 | ↔ | World entry: CID in field 6, `CHAR_INFO` in field 8, world address in field 9 |
 | 15 | → | Error result (wrong password, name taken…) |
+| 17 | → | Account compensation, before op 7: account in field 2, `COMPEN_INFO` mini in field 8 (0 id, 1 type, 2 character, 3 items "TID:count,…", 4 description) |
+| 18, 19 | ← | Character chosen for the compensation, or choice cancelled: account (2), world (7), `CHAR_INFO` mini with the name (8) |
+
+**Compensation** (`CTL_BTN_COMPEN` buttons of the selection screen, also in the episode 8 client): a single button,
+under the selected character if it may receive it (types 3 and 4: only the character named in field 2) and no other
+has been chosen; caption "Grant item" or "Cancel"; clicking asks `LoginCompenConfirm` or `LoginCompenCancel`, then sends
+op 18 or 19. When the chosen character enters the game, the client shows "LoginCompenItemPaid" for each item of
+field 3 (10 at most). ArchCore's choices: one compensation at a time (the oldest not yet given), choice stored in the
+database on world entry, items given in the inventory on arrival (those that do not fit stay owed); created with the
+`/compensation` GM command; `account_compensation` table.
 
 The race sent with op 3 matters: the client's "Create" button only sends op 10 for race 1 or 2.
 With 0, the creation screen keeps loading forever. Creation-screen models get their own CIDs,

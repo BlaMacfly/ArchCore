@@ -12,6 +12,9 @@
 //!                  op 11 CREATE_CHAR → op 11, paquet personnage, op 12
 //!                  op 13 DELETE_CHAR → op 13
 //!                  op 8  WORLD_ENTER → AGSMCHARMANAGER op 11 (clé d'auth) puis op 8 (adresse du monde)
+//!                  ← op 17 COMPEN_INFO avant l'op 7 s'il y a une compensation : bouton `CTL_BTN_COMPEN` sous le
+//!                    personnage choisi ; op 18 / 19 : personnage retenu ou choix annulé (mini CHAR_INFO, nom) ;
+//!                    retenu au moment d'entrer dans le monde, il reçoit les objets à son arrivée (`compensation.rs`)
 //! ```
 
 use crate::character::{character_packet, make_factors, CharView, CharacterRow, Templates};
@@ -113,7 +116,17 @@ impl Service for Arc<LoginService> {
         t == ptype::WORLD || t == ptype::LOGIN || t == ptype::RETURN_TO_LOGIN || t == ptype::ARCHCORE_EXT
     }
     fn connect(&self, _session: &SessionHandle) -> Box<dyn Connection> {
-        Box::new(LoginConn { svc: self.clone(), hash_key: None, account: None, characters: Vec::new(), guilds: HashMap::new(), world: String::new(), returning: false })
+        Box::new(LoginConn {
+            svc: self.clone(),
+            hash_key: None,
+            account: None,
+            characters: Vec::new(),
+            compen: None,
+            compen_choice: None,
+            guilds: HashMap::new(),
+            world: String::new(),
+            returning: false,
+        })
     }
 }
 
@@ -122,6 +135,9 @@ struct LoginConn {
     hash_key: Option<String>,
     account: Option<(u32, String)>,
     characters: Vec<CharacterRow>,
+    /// Compensation offerte au compte (la plus ancienne non donnée) et personnage retenu pour elle (op 18).
+    compen: Option<crate::world::compensation::Pending>,
+    compen_choice: Option<String>,
     /// Op 8 de guilde des personnages du compte membres d'une guilde, par CID.
     guilds: HashMap<u32, Vec<u8>>,
     world: String,
@@ -206,6 +222,14 @@ impl LoginConn {
             login_op::CREATE_CHAR => self.create_char(s, p).await,
             login_op::DELETE_CHAR => self.delete_char(s, p).await,
             login_op::WORLD_ENTER => self.world_enter(s, p).await,
+            login_op::COMPEN_SELECT => {
+                self.compen_select(s, p, true);
+                Ok(())
+            }
+            login_op::COMPEN_CANCEL => {
+                self.compen_select(s, p, false);
+                Ok(())
+            }
             op => {
                 warn!("[login] #{} AGPMLOGIN op {op} non géré", s.id());
                 Ok(())
@@ -320,6 +344,11 @@ impl LoginConn {
             warn!("[login] guildes des personnages non lues : {e}");
             HashMap::new()
         });
+        self.compen = crate::world::compensation::pending(&self.svc.db, *id).await.unwrap_or_else(|e| {
+            warn!("[login] compensations non lues : {e}");
+            None
+        });
+        self.compen_choice = None;
         Ok(())
     }
 
@@ -369,8 +398,28 @@ impl LoginConn {
             }
         }
         let user = self.account.as_ref().map(|a| a.1.clone()).unwrap_or_default();
+        if let Some(c) = &self.compen {
+            s.send(&schema::LOGIN, login(|f| f.with(0, login_op::COMPEN_INFO).with(2, user.as_str()).with(8, c.info_mini())));
+        }
         s.send(&schema::LOGIN, login(|f| f.with(0, login_op::CHAR_LIST_FINISH).with(2, user.as_str()).with(6, 0)));
         Ok(())
+    }
+
+    /// Op 18 / 19 : personnage retenu pour la compensation, ou choix annulé (`FUN_14072cb50` d'Archonia).
+    fn compen_select(&mut self, s: &SessionHandle, p: &Packet, select: bool) {
+        if !self.require_account(s) {
+            return;
+        }
+        let name = Self::info_values(p).text(1).unwrap_or_default().trim().to_string();
+        let Some(c) = &self.compen else { return };
+        if !select {
+            self.compen_choice = None;
+            return;
+        }
+        if self.characters.iter().any(|ch| ch.name == name) && c.allows(&name) {
+            info!("[login] #{} compensation {} attribuée à {name}", s.id(), c.id);
+            self.compen_choice = Some(name);
+        }
     }
 
     fn char_creation_enter(&mut self, s: &SessionHandle, p: &Packet) -> anyhow::Result<()> {
@@ -593,6 +642,12 @@ impl LoginConn {
                 Err(e) => return Err(e),
             }
         };
+        // Compensation retenue pour ce personnage : donnée à son arrivée en jeu.
+        if let (Some(c), Some(chosen)) = (&self.compen, &self.compen_choice) {
+            if *chosen == ch.name {
+                crate::world::compensation::choose(&self.svc.db, c.id, ch.id).await?;
+            }
+        }
         let full_name = format!("{}#{}", ch.name, self.world);
         let cm = &schema::CHAR_MANAGER;
         s.send(cm, Fields::new(cm).with(0, char_mgr_op::AUTH_KEY).with(3, full_name.as_str()).with(6, auth_key));

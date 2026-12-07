@@ -275,7 +275,12 @@ assaisonnement (consommés) jusqu'à une réussite. Reconnexion : op 1 rend la r
 ```bash
 ARCHCORE_CONF_DIR=config/test archcore sim buddy [compteA mdpA persoA compteB mdpB persoB]
 ARCHCORE_CONF_DIR=config/test archcore sim mail [compteA mdpA persoA compteB mdpB persoB]
+ARCHCORE_CONF_DIR=config/test archcore sim compensation [compteA mdpA persoA compteB mdpB persoB]
 ```
+
+`sim compensation` (GmTest MJ, SimA) : le MJ offre deux potions au compte de SimA (`/compensation`) ; SimA reçoit l'op 17
+(« 190:2 ») avec la liste des personnages, retient son personnage (op 18), entre en jeu et reçoit les potions ; à la
+connexion suivante, plus d'op 17.
 
 `sim buddy` (GmTest MJ, SimA ; listes vidées en base au début et à la fin) : listes vides à l'entrée (op 9), fichier
 local d'ignorés envoyé par GmTest (op 15 : SimB), refus du serveur (soi-même code 4, nom inconnu code 2, relation

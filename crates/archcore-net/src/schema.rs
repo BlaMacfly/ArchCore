@@ -1079,6 +1079,16 @@ pub mod mini {
 
     pub static LOGIN_SERVER_INFO: Schema = Schema { name: "AGPMLOGIN_SERVER_INFO", id: 102, flag_len: 1, fields: &[fs(Char, 23)] };
 
+    /// Compensation (AgpmLogin +0x1e64 d'Archonia, construit par `FUN_1402b32f1`) : 0 identifiant (non nul : offerte),
+    /// 1 type (3 ou 4 : réservée aux personnages nommés), 2 nom de personnage, 3 objets « TID:quantité,… » (10 au plus),
+    /// 4 description.
+    pub static LOGIN_COMPEN_INFO: Schema = Schema {
+        name: "AGPMLOGIN_COMPEN_INFO",
+        id: 215,
+        flag_len: 1,
+        fields: &[f(I32), f(I32), fs(Char, 49), fs(Char, 100), f(MemBlock)],
+    };
+
     pub static LOGIN_VERSION_INFO: Schema =
         Schema { name: "AGPMLOGIN_VERSION_INFO", id: 103, flag_len: 1, fields: &[f(I32), f(I32)] };
 
@@ -1474,6 +1484,11 @@ pub mod login_op {
     pub const CREATE_CHAR_FINISH: i64 = 12;
     pub const DELETE_CHAR: i64 = 13;
     pub const LOGIN_RESULT: i64 = 15;
+    /// Compensation du compte (serveur → client : champ 2 compte, champ 8 mini `LOGIN_COMPEN_INFO`).
+    pub const COMPEN_INFO: i64 = 17;
+    /// Personnage choisi pour la compensation (op 18) ou choix annulé (op 19) : champ 8 mini `LOGIN_CHAR_INFO` (nom).
+    pub const COMPEN_SELECT: i64 = 18;
+    pub const COMPEN_CANCEL: i64 = 19;
 }
 
 pub mod login_result {

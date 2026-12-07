@@ -271,7 +271,12 @@ returns the recipe. Everything is wiped at the end.
 ```bash
 ARCHCORE_CONF_DIR=config/test archcore sim buddy [userA passA charA userB passB charB]
 ARCHCORE_CONF_DIR=config/test archcore sim mail [userA passA charA userB passB charB]
+ARCHCORE_CONF_DIR=config/test archcore sim compensation [userA passA charA userB passB charB]
 ```
+
+`sim compensation` (GmTest GM, SimA): the GM offers two potions to SimA's account (`/compensation`); SimA gets op 17
+("190:2") with the character list, chooses its character (op 18), enters the game and gets the potions; on the next
+login, no more op 17.
 
 `sim buddy` (GmTest GM, SimA; lists wiped in the database at the start and at the end): empty lists on entry (op 9),
 local ignore file sent by GmTest (op 15: SimB), server refusals (oneself code 4, unknown name code 2, "Buddy"

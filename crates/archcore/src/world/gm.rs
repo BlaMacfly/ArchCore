@@ -270,6 +270,7 @@ pub static COMMANDS: &[CommandDef] = &[
     CommandDef { name: "rename_char", level: 2, args: Some(&["name", "name"]), usage: "/rename_char \"ancien\" \"nouveau\"" },
     CommandDef { name: "create", level: 3, args: Some(&["name", "int", "int?", "int?"]), usage: "/create \"nom\" <TID> <quantité> <0|1>" },
     CommandDef { name: "additem", level: 3, args: Some(&["int", "int?"]), usage: "/additem <TID> <quantité>" },
+    CommandDef { name: "compensation", level: 3, args: Some(&["name", "word", "name?"]), usage: "/compensation \"perso\" <TID:quantité,…> [\"texte\"]" },
     CommandDef { name: "speed", level: 2, args: Some(&["int"]), usage: "/speed <1-10>" },
     CommandDef { name: "weather", level: 2, args: Some(&["word?"]), usage: "/weather clear|rain|snow" },
     CommandDef { name: "durability", level: 3, args: Some(&["int"]), usage: "/durability <valeur|-1>" },
@@ -491,6 +492,18 @@ pub(super) async fn run(world: &Arc<World>, st: &mut WorldState, sid: u32, gm_le
                 Err("item") => err(format!("objet inconnu : TID {tid}")),
                 Err(_) => err(format!("inventaire plein pour {name}")),
                 Ok((item, ch)) => Ok(format!("{qty} × {item} (TID {tid}) donné(s) à {ch}{}.", if bound { ", non échangeable(s)" } else { "" })),
+            }
+        }
+        "compensation" => {
+            // Compensation pour le compte du personnage : attribuée à l'un de ses personnages à l'écran de sélection.
+            let (name, list) = (a[0].name().unwrap_or(""), a[1].name().unwrap_or(""));
+            let items = super::compensation::parse_items(list);
+            if items.is_empty() {
+                return Ok(err("objets attendus : TID:quantité séparés par des virgules"));
+            }
+            match super::compensation::add(&ctx.db, name, &items, a[2].name().unwrap_or("")).await? {
+                None => err(format!("personnage introuvable : {name}")),
+                Some(id) => Ok(format!("compensation {id} ({}) offerte au compte de {name}.", super::compensation::format_items(&items))),
             }
         }
         "additem" => {

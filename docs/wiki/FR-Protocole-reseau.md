@@ -77,6 +77,16 @@ jusqu'à un multiple de 8 octets.
 | 13 | ↔ | Suppression d'un personnage |
 | 8 | ↔ | Entrée dans le monde : CID au champ 6, `CHAR_INFO` au champ 8, adresse du monde au champ 9 |
 | 15 | → | Résultat d'erreur (mauvais mot de passe, nom déjà pris…) |
+| 17 | → | Compensation du compte, avant l'op 7 : compte au champ 2, mini `COMPEN_INFO` au champ 8 (0 identifiant, 1 type, 2 personnage, 3 objets « TID:quantité,… », 4 description) |
+| 18, 19 | ← | Personnage retenu pour la compensation, ou choix annulé : compte (2), monde (7), mini `CHAR_INFO` avec le nom (8) |
+
+**Compensation** (boutons `CTL_BTN_COMPEN` de l'écran de sélection, aussi dans le client de l'épisode 8) : un seul
+bouton, sous le personnage sélectionné s'il peut la recevoir (types 3 et 4 : seulement le personnage nommé au champ 2)
+et qu'aucun autre n'a été retenu ; libellé « Grant item » ou « Cancel » ; le clic demande `LoginCompenConfirm` ou
+`LoginCompenCancel`, puis envoie l'op 18 ou 19. À l'entrée en jeu du personnage retenu, le client affiche
+« LoginCompenItemPaid » pour chaque objet du champ 3 (10 au plus). Choix d'ArchCore : une compensation à la fois (la
+plus ancienne non donnée), choix inscrit en base à l'entrée dans le monde, objets donnés dans l'inventaire à l'arrivée
+(ceux qui ne tiennent pas restent dus) ; création par la commande MJ `/compensation` ; table `account_compensation`.
 
 La race envoyée par l'op 3 compte : le bouton « Créer » du client n'envoie l'op 10 que pour la race
 1 ou 2. Avec 0, l'écran de création reste en chargement. Les modèles de l'écran de création

@@ -159,6 +159,10 @@ mod tax;
 mod usables;
 mod title;
 mod wanted;
+mod compensation;
+
+/// Le prochain `enter_world` retient le personnage pour la compensation reçue (op 17 → op 18), voir `sim compensation`.
+pub static CHOOSE_COMPENSATION: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
 /// Valeur facultative affichée sans « Some(…) ».
 fn o<T: std::fmt::Display>(v: Option<T>) -> String {
@@ -199,6 +203,7 @@ pub async fn run(args: &[String]) -> anyhow::Result<()> {
         Some("guildbattle") => Box::pin(guilds::guild_battle(&a(1, "gmtest"), &a(2, "gmtest"), &a(3, "GmTest"), &a(4, "sima"), &a(5, "sima"), &a(6, "SimA"))).await,
         Some("guilddestroy") => Box::pin(guilds::guild_destroy_early(&a(1, "gmtest"), &a(2, "gmtest"), &a(3, "GmTest"))).await,
         Some("guildlead") => Box::pin(guilds::guild_lead(&a(1, "gmtest"), &a(2, "gmtest"), &a(3, "GmTest"), &a(4, "sima"), &a(5, "sima"), &a(6, "SimA"))).await,
+        Some("compensation") => Box::pin(compensation::run(&a(1, "gmtest"), &a(2, "gmtest"), &a(3, "GmTest"), &a(4, "sima"), &a(5, "sima"), &a(6, "SimA"))).await,
         Some("buddy") => Box::pin(buddy::run(&a(1, "gmtest"), &a(2, "gmtest"), &a(3, "GmTest"), &a(4, "sima"), &a(5, "sima"), &a(6, "SimA"))).await,
         Some("mail") => Box::pin(mail::run(&a(1, "gmtest"), &a(2, "gmtest"), &a(3, "GmTest"), &a(4, "sima"), &a(5, "sima"), &a(6, "SimA"))).await,
         Some("repair") => Box::pin(repair::run(&a(1, "gmtest"), &a(2, "gmtest"), &a(3, "GmTest"))).await,
@@ -464,6 +469,8 @@ pub struct InWorld {
     pub cid: u32,
     /// Guilde du personnage d'après la liste des personnages (AGPMGUILD op 8 qui suit son paquet), s'il en a une.
     pub login_guild: Option<String>,
+    /// Compensation annoncée par la liste des personnages (op 17) : identifiant et objets.
+    pub login_compen: Option<(i64, String)>,
     pub start: Vec3,
     /// Monstres reçus à l'entrée en jeu.
     pub monsters: Vec<SeenMonster>,
@@ -635,14 +642,26 @@ pub async fn enter_world_opts(cfg: &Config, user: &str, pass: &str, char_name: &
 
     login.send(lg, Fields::new(lg).with(0, login_op::CHAR_LIST)).await?;
     let mut login_guild = None;
+    let mut login_compen = None;
     loop {
         let p = login
             .expect_where(
-                |p| p.is(&schema::CHARACTER, None) || p.is(&schema::GUILD, Some(8)) || p.is(lg, Some(login_op::CHAR_LIST_FINISH)),
+                |p| {
+                    p.is(&schema::CHARACTER, None)
+                        || p.is(&schema::GUILD, Some(8))
+                        || p.is(lg, Some(login_op::CHAR_LIST_FINISH))
+                        || p.is(lg, Some(login_op::COMPEN_INFO))
+                },
                 5000,
                 "liste des personnages",
             )
             .await?;
+        if p.is(lg, Some(login_op::COMPEN_INFO)) {
+            let c = decode_mini(&mini::LOGIN_COMPEN_INFO, p.fields().bytes(8).unwrap_or_default())?;
+            println!("  compensation {} : {}", o(c.int(0)), c.text(3).unwrap_or_default());
+            login_compen = Some((c.int(0).unwrap_or(0), c.text(3).unwrap_or_default()));
+            continue;
+        }
         if p.ptype == lg.id {
             break;
         }
@@ -690,6 +709,11 @@ pub async fn enter_world_opts(cfg: &Config, user: &str, pass: &str, char_name: &
     }
 
     let m = &mini::LOGIN_CHAR_INFO;
+    if login_compen.is_some() && CHOOSE_COMPENSATION.swap(false, std::sync::atomic::Ordering::SeqCst) {
+        let info = build_mini(m, &Fields::new(m).with(1, char_name));
+        login.send(lg, Fields::new(lg).with(0, login_op::COMPEN_SELECT).with(2, user).with(7, world_name.as_str()).with(8, info)).await?;
+        println!("  compensation retenue pour {char_name} (op 18)");
+    }
     let enter_info = build_mini(m, &Fields::new(m).with(1, char_name));
     login.send(lg, Fields::new(lg).with(0, login_op::WORLD_ENTER).with(8, enter_info)).await?;
     let cm = &schema::CHAR_MANAGER;
@@ -834,7 +858,7 @@ pub async fn enter_world_opts(cfg: &Config, user: &str, pass: &str, char_name: &
     println!("  niveau {level}, {} compétence(s) : {skills:?}", skills.len());
     println!("  entrée en jeu confirmée");
     println!("  quêtes : terminées {quests_done:?}, en cours {quests_active:?}");
-    Ok(InWorld { world, cid, login_guild, start, monsters, npcs, level, bank_money, bank_size, items, quests_done, quests_active, quests_tracked, skills, language_ack, converts, durabilities, transform, rides, tid, effects, game_ms, time_speed, timer_at, server_time, item_keys })
+    Ok(InWorld { world, cid, login_guild, login_compen, start, monsters, npcs, level, bank_money, bank_size, items, quests_done, quests_active, quests_tracked, skills, language_ack, converts, durabilities, transform, rides, tid, effects, game_ms, time_speed, timer_at, server_time, item_keys })
 }
 
 async fn client(user: &str, pass: &str, char_name: &str, commands: &[String]) -> anyhow::Result<()> {
