@@ -297,9 +297,16 @@ nom cible (49), message (bloc mémoire).
   message **sans zéro final**, de moins de 256 octets. Une commande MJ est un message normal qui
   commence par `/`.
 - Archonia envoie **tout** en type 0, le mode de la barre ajoutant son préfixe au texte : `/p` groupe, `/g`
-  guilde, `/s` cri local ; le joueur tape aussi `/race` (ou `/racetrumpet`), `/scream`, `/warn`. ArchCore lit ces
+  guilde, `/s` cri local ; le joueur tape aussi `/race` (ou `/racetrumpet`), `/scream`, `/warn`, et `/u` pour
+  l'alliance (voir plus bas). ArchCore lit ces
   préfixes (casse ignorée) **avant** les commandes MJ ; une commande inconnue d'un joueur sans droits MJ est ignorée
-  sans réponse. Seul le chuchotement arrive dans son type (5). Les types 3 et 4 envoyés directement restent acceptés.
+  sans réponse. Seul le chuchotement arrive dans son type (5). Les types 3, 4 et 14 envoyés directement restent
+  acceptés.
+- **Discussion d'alliance** (7 décembre 2026) : `/u message` envoie le type 14 (GUILD_JOINT) aux membres en ligne de
+  toutes les guildes de l'alliance, émetteur compris ; sans guilde ou sans alliance, refus par message système. Les
+  clients d'Archonia et de Webzen affichent ce type dans l'onglet guilde, en couleur `GUILDJOINT_CHAT`
+  (FUN_140511e20), mais aucun n'a de mode d'alliance dans la barre de discussion et aucun texte du jeu ne donne le
+  préfixe : `/u` est un choix d'ArchCore.
 - `/s` : type 1 « [Shout] » aux joueurs à moins de `Chat.ShoutRange` (0 : deux fois `World.ViewRadius`).
 - Cadence (valeurs du code partagé d'Archonia) : un message toutes les 100 ms au plus, le surplus est ignoré ; les
   commandes MJ n'y sont pas soumises.
@@ -1428,7 +1435,8 @@ question) n'est pas sollicité : code 94 au demandeur (`sysstr` 712 « The guild
 même numéro chez Webzen et chez Archonia). À l'entrée en jeu, le membre reçoit l'op 36 de
 chaque alliée, l'op 40 de chaque hostile et leurs détails (44, 45). La dissolution d'une guilde la retire de
 son alliance et met fin à ses hostilités. Ce que l'hostilité permet en combat n'est pas établi par le client :
-ArchCore n'en tire rien pour l'instant. Discussion d'alliance (« [Union] ») : pas encore faite.
+ArchCore en fait des ennemis hors des zones sûres et refuse l'attaque d'une alliée en mode combat
+(voir « Combat entre joueurs »). Discussion d'alliance : `/u` (voir « Discussion »).
 
 **Entrepôt de guilde** (Archonia : AgpmGuildWarehouse FUN_140309ad0, réception FUN_140309e50 ; AgcmUIGuildWarehouse
 FUN_1405fca70 et suivantes ; AgcmEventGuild FUN_1406a6740). Les gardiens de banque portent aussi la fonction 35,

@@ -556,6 +556,22 @@ pub fn chat(st: &WorldState, cid: u32, pkt: &[u8]) -> bool {
     true
 }
 
+/// Discussion d'alliance (`/u`, type 14) : aux membres en ligne des guildes de l'alliance de `cid`. `None` sans guilde
+/// (ou membre en attente), `Some(false)` si sa guilde n'a pas d'alliance.
+pub fn union_chat(st: &WorldState, cid: u32, pkt: &[u8]) -> Option<bool> {
+    let g = st.guilds.of(cid).filter(|g| g.members.get(&cid).is_some_and(Member::active))?;
+    let allies = relation::alliance(st, g.id);
+    if allies.is_empty() {
+        return Some(false);
+    }
+    for gid in allies {
+        if let Some(a) = st.guilds.by_id.get(&gid) {
+            send_to_guild(st, a, None, pkt);
+        }
+    }
+    Some(true)
+}
+
 // ------------------------------------------------------------------------------------------- réception
 
 /// Nom porté par le membre (champ 16).

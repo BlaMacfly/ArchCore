@@ -220,7 +220,8 @@ annulation en plein combat (op 18 → 19), victoire par la mort du chef adverse 
 la reconnexion et refus des combats par option (code 43). `sim guildrelation` (GmTest et SimA, 38 comptes
 d'appoint) vérifie les alliances et les hostilités : guilde inconnue (0x3c), effectif insuffisant (0x42),
 demande refusée (op 34 → 35, 0x44) puis acceptée (op 36 des deux côtés, rôles 2 et 1, détails op 44), déjà
-alliées (0x3e), hostilité envers une alliée (0x4b), départ (op 37 : 0x47, et 0x49 pour l'autre, l'alliance
+alliées (0x3e), hostilité envers une alliée (0x4b), discussion d'alliance (`/u` : type 14 chez les membres des deux
+guildes ; refus une fois l'alliance dissoute), départ (op 37 : 0x47, et 0x49 pour l'autre, l'alliance
 étant dissoute), hostilité refusée (op 38 → 39, 0x52) puis acceptée (op 40, détails op 45), déjà hostiles (0x4c),
 trêve refusée (op 41 → 39, 0x57) puis acceptée (op 43, 0x59), relations refusées par option (0x40 : code 94
 pour l'alliance et l'hostilité), hostilité relue à la reconnexion et retirée par

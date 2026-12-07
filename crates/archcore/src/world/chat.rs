@@ -5,7 +5,10 @@
 //! remis sur le message relayé.
 //!
 //! Archonia envoie tout en type 0, le mode de la barre de discussion ajoutant son préfixe au texte : « /p » groupe,
-//! « /g » guilde, « /s » cri local ; le joueur tape aussi « /race », « /scream » et « /warn » (`split_prefix`). Ces
+//! « /g » guilde, « /s » cri local ; le joueur tape aussi « /race », « /scream » et « /warn » (`split_prefix`), et
+//! « /u » pour l'alliance (choix d'ArchCore : ni Archonia ni le client de Webzen n'ont de mode d'alliance, aucun texte
+//! du jeu ne donne le préfixe ; leur affichage du type 14 GUILD_JOINT, onglet guilde et couleur `GUILDJOINT_CHAT`,
+//! FUN_140511e20, est d'origine). Ces
 //! préfixes sont lus avant les commandes MJ ; une commande inconnue d'un joueur sans droits est ignorée sans réponse.
 //! Seul le chuchotement arrive dans son type (5, nom de la cible). Les commandes des objets (`/go`, `/safekeeper`,
 //! `/merchant`, `/nick`) passent par `consumables::chat_command`, avant les commandes MJ.
@@ -128,11 +131,13 @@ impl Area {
 pub enum Prefix {
     Party,
     Guild,
+    /// Alliance de guildes (« /u ») : type 14 GUILD_JOINT.
+    Union,
     Shout,
     Area(Area),
 }
 
-/// Préfixe d'un message (« /p », « /g », « /s », « /race » ou « /racetrumpet », « /scream », « /warn », casse
+/// Préfixe d'un message (« /p », « /g », « /u », « /s », « /race » ou « /racetrumpet », « /scream », « /warn », casse
 /// ignorée) et le message qui suit ; `None` sans préfixe connu (commande MJ ou texte ordinaire).
 pub fn split_prefix(text: &str) -> Option<(Prefix, &str)> {
     let rest = text.strip_prefix('/')?;
@@ -140,6 +145,7 @@ pub fn split_prefix(text: &str) -> Option<(Prefix, &str)> {
     let prefix = match rest[..end].to_lowercase().as_str() {
         "p" => Prefix::Party,
         "g" => Prefix::Guild,
+        "u" => Prefix::Union,
         "s" => Prefix::Shout,
         "race" | "racetrumpet" => Prefix::Area(Area::Race),
         "scream" => Prefix::Area(Area::Scream),
@@ -262,6 +268,7 @@ pub async fn on_chatting(world: &Arc<World>, st: &mut WorldState, sid: u32, p: &
     match prefix.map(|(p, _)| p) {
         Some(Prefix::Party) => kind = chat_type::PARTY,
         Some(Prefix::Guild) => kind = chat_type::GUILD,
+        Some(Prefix::Union) => kind = chat_type::GUILD_JOINT,
         Some(Prefix::Shout) => kind = chat_type::WORD_BALLOON,
         Some(Prefix::Area(area)) => return area_chat(&world.ctx, st, sid, area, &text, chat_color(&block).unwrap_or_default()).await,
         None => {}
@@ -304,6 +311,16 @@ pub async fn on_chatting(world: &Arc<World>, st: &mut WorldState, sid: u32, p: &
         let pkt = chat_packet_bytes(kind, Some(cid), Some(&name), None, colored);
         if !super::guild::chat(st, cid, &pkt) {
             send_system(st, sid, "Vous n'appartenez à aucune guilde.");
+        }
+        return Ok(());
+    }
+    // Discussion d'alliance : aux membres en ligne de toutes les guildes de l'alliance, émetteur compris.
+    if kind == chat_type::GUILD_JOINT {
+        let pkt = chat_packet_bytes(kind, Some(cid), Some(&name), None, colored);
+        match super::guild::union_chat(st, cid, &pkt) {
+            None => send_system(st, sid, "Vous n'appartenez à aucune guilde."),
+            Some(false) => send_system(st, sid, "Votre guilde n'appartient à aucune alliance."),
+            Some(true) => {}
         }
         return Ok(());
     }
@@ -399,6 +416,8 @@ mod tests {
     fn prefixes_d_archonia() {
         assert_eq!(split_prefix("/p En route"), Some((Prefix::Party, "En route")));
         assert_eq!(split_prefix("/G salut"), Some((Prefix::Guild, "salut")));
+        assert_eq!(split_prefix("/u Aux alliés"), Some((Prefix::Union, "Aux alliés")));
+        assert_eq!(split_prefix("/union"), None, "seul « /u » est un préfixe");
         assert_eq!(split_prefix("/s Ohé"), Some((Prefix::Shout, "Ohé")));
         assert_eq!(split_prefix("/race Pour la race"), Some((Prefix::Area(Area::Race), "Pour la race")));
         assert_eq!(split_prefix("/RaceTrumpet x"), Some((Prefix::Area(Area::Race), "x")));

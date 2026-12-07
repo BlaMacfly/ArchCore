@@ -291,9 +291,14 @@ message (memory block).
   message **without a trailing zero**, under 256 bytes. A GM command is a normal message starting
   with `/`.
 - Archonia sends **everything** as type 0, the chat bar mode adding its prefix to the text: `/p` party, `/g`
-  guild, `/s` local shout; the player also types `/race` (or `/racetrumpet`), `/scream`, `/warn`. ArchCore reads these
+  guild, `/s` local shout; the player also types `/race` (or `/racetrumpet`), `/scream`, `/warn`, and `/u` for the
+  alliance (see below). ArchCore reads these
   prefixes (case ignored) **before** GM commands; an unknown command from a player without GM rights is ignored with
-  no answer. Only whispers come with their own type (5). Types 3 and 4 sent directly are still accepted.
+  no answer. Only whispers come with their own type (5). Types 3, 4 and 14 sent directly are still accepted.
+- **Alliance chat** (7 December 2026): `/u message` sends type 14 (GUILD_JOINT) to the online members of every guild
+  of the alliance, sender included; without a guild or an alliance, a system message refuses it. Archonia's and
+  Webzen's clients show this type in the guild tab, in the `GUILDJOINT_CHAT` colour (FUN_140511e20), but neither has
+  an alliance mode in the chat bar and no game text gives the prefix: `/u` is ArchCore's choice.
 - `/s`: type 1 "[Shout]" to players closer than `Chat.ShoutRange` (0: twice `World.ViewRadius`).
 - Rate (values of Archonia's shared code): one message every 100 ms at most, the rest is ignored; GM commands are
   not limited.
@@ -1367,8 +1372,8 @@ relations (option 0x40: the client then does not show the question) is not asked
 requester (`sysstr` 712 "The guild is blocking Ally/Hostile apply.", same number in Webzen's and Archonia's
 clients). On entering the world, the member gets op 36 for each ally, op 40 for each hostile guild and their
 details (44, 45). Disbanding a guild removes it from its alliance and ends its hostilities. What hostility allows
-in combat is not established by the client: ArchCore does nothing with it for now. Alliance chat ("[Union]"):
-not done yet.
+in combat is not established by the client: ArchCore makes them enemies outside safe zones and refuses attacking an
+ally in combat mode (see "Player versus player"). Alliance chat: `/u` (see "Chat").
 
 **Guild warehouse** (Archonia: AgpmGuildWarehouse FUN_140309ad0, receiving FUN_140309e50; AgcmUIGuildWarehouse
 FUN_1405fca70 and following; AgcmEventGuild FUN_1406a6740). Bank keepers also carry function 35, with no data

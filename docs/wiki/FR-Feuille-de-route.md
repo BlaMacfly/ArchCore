@@ -477,7 +477,8 @@
    déclenchement (critique, étourdissement, blessure, PV rendus, régénération, esquive, défense ignorée) validées au
    simulateur le 26 octobre 2026, à confirmer en jeu ; pierres de glace, de foudre, de venin et de caractéristiques
    d'Archonia refusées comme par le client ; options liées des objets uniques (`Link_id`) et raffinage (sphère d'alchimie, devis, grille et recettes) faits.
-6. Guildes : discussion d'alliance ; effets de l'hostilité en combat (à établir).
+6. Guildes : discussion d'alliance (`/u`, type 14) faite le 7 décembre 2026 (scénario `guildrelation`) ; hostilité
+   en combat faite le 27 octobre 2026 (ennemies hors zone sûre, règle d'ArchCore). Restent les essais en jeu.
 7. Reconnexion automatique : à confirmer avec le client Archonia.
 8. Commandes MJ restantes de la page [[Administration|FR-Administration]] : elles attendent leurs systèmes
    (arène, événements, failles, réglages de région…), listés à la fin de sa section 4.

@@ -2,7 +2,7 @@
 
 use super::{enter_world, o, step, InWorld, Recv};
 use crate::config::Config;
-use archcore_net::schema::{self, mini};
+use archcore_net::schema::{self, chat_type, mini};
 use archcore_net::{build_mini, decode_mini, Fields};
 use std::time::Duration;
 
@@ -968,6 +968,17 @@ pub async fn guild_relation(ua: &str, pa: &str, ca: &str, ub: &str, pb: &str, cb
     a.world.expect_where(gsys(0x4b), 3000, "hostilité envers une alliée (0x4b)").await?;
     println!("  ✓ op 34 → 35 (0x44), 34 → 36 (rôles 2 et 1, op 44), 0x3e, 0x4b");
 
+    step("discussion d'alliance : « /u » (type 14) chez les membres des deux guildes");
+    let union = |text: &'static str| move |q: &Recv| q.ptype == ch.id && q.int(2) == Some(chat_type::GUILD_JOINT) && q.fields().text(6).is_some_and(|t| t.contains(text));
+    tokio::time::sleep(Duration::from_millis(150)).await;
+    a.world.send(ch, chat_line(a.cid, "/u Salut les alliés")).await?;
+    let got = b.world.expect_where(union("Salut les alliés"), 3000, "discussion d'alliance chez B").await?;
+    anyhow::ensure!(got.fields().text(4).as_deref() == Some(ca), "émetteur {:?}", got.fields().text(4));
+    helpers[19].world.expect_where(union("Salut les alliés"), 3000, "discussion d'alliance chez un membre de B").await?;
+    helpers[0].world.expect_where(union("Salut les alliés"), 3000, "discussion d'alliance chez un membre de A").await?;
+    a.world.expect_where(union("Salut les alliés"), 3000, "écho chez A").await?;
+    println!("  ✓ type 14 chez {cb}, chez un membre de chaque guilde et chez {ca}");
+
     step(&format!("{GB} quitte l'alliance"));
     b.world.send(gd, relation_fields(&b, 37, GB, "", GB)).await?;
     b.world.expect_where(relation_op(37, GB), 3000, "départ vu de B").await?;
@@ -975,6 +986,12 @@ pub async fn guild_relation(ua: &str, pa: &str, ca: &str, ub: &str, pb: &str, cb
     a.world.expect_where(relation_op(37, GB), 3000, "départ vu de A").await?;
     a.world.expect_where(gsys(0x49), 3000, "alliance dissoute (0x49)").await?;
     println!("  ✓ op 37, 0x47 pour B, 0x49 pour A");
+    tokio::time::sleep(Duration::from_millis(150)).await;
+    a.world.send(ch, chat_line(a.cid, "/u Encore là ?")).await?;
+    let r = a.world.expect_where(|q| q.ptype == ch.id && q.int(2) == Some(chat_type::WHOLE_WORLD), 3000, "refus sans alliance").await?;
+    anyhow::ensure!(r.fields().text(6).is_some_and(|t| t.contains("aucune alliance")), "refus : {:?}", r.fields().text(6));
+    anyhow::ensure!(b.world.expect_where(union("Encore là"), 800, "message après départ").await.is_err(), "message relayé sans alliance");
+    println!("  ✓ « /u » sans alliance : refus, rien chez {cb}");
 
     step("hostilité refusée, puis acceptée");
     a.world.send(gd, relation_fields(&a, 38, GA, ca, GB)).await?;

@@ -459,7 +459,8 @@
    confirmed in game; Archonia's ice, lightning, venom and stat stones refused as the client does; unique items'
    linked options (`Link_id`) and refining (alchemy sphere, quote, grid and
    recipes) done.
-6. Guilds: alliance chat; effects of hostility in combat (to be established).
+6. Guilds: alliance chat (`/u`, type 14) done on 7 December 2026 (`guildrelation` scenario); hostility in combat
+   done on 27 October 2026 (enemies outside safe zones, ArchCore rule). In-game tests remain.
 7. Automatic reconnection: to be confirmed with the Archonia client.
 8. Remaining GM commands on the [[Administration|EN-Administration]] page: they wait for their systems (arena,
    events, rifts, region settings…), listed at the end of its section 4.

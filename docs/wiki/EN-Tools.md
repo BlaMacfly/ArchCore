@@ -216,7 +216,8 @@ op 12), cancelling during the battle (op 18 → 19), victory by the enemy master
 read again on reconnecting and battles refused by option (code 43). `sim guildrelation` (GmTest and SimA,
 38 helper accounts) checks alliances and hostilities: unknown guild (0x3c), not enough members (0x42), request
 refused (op 34 → 35, 0x44) then accepted (op 36 on both sides, roles 2 and 1, details op 44), already allied
-(0x3e), hostility towards an ally (0x4b), leaving (op 37: 0x47, and 0x49 for the other one as the alliance is
+(0x3e), hostility towards an ally (0x4b), alliance chat (`/u`: type 14 for the members of both guilds; refused
+once the alliance is dissolved), leaving (op 37: 0x47, and 0x49 for the other one as the alliance is
 dissolved), hostility refused (op 38 → 39, 0x52) then accepted (op 40, details op 45), already hostile (0x4c),
 truce refused (op 41 → 39, 0x57) then accepted (op 43, 0x59), relations refused by option (0x40: code 94
 for the alliance and the hostility), hostility read again on reconnecting and removed by
