@@ -459,6 +459,16 @@ ARCHCORE_CONF_DIR=config/test archcore sim fixedoptions [account pass char]
 GmTest (GM) creates with `/create` equipment whose template has fixed options ("OptionTID"): the database holds exactly
 these options, in order. The created items are then deleted.
 
+## Follow test
+
+```bash
+archcore sim follow [accountA pwdA charA accountB pwdB charB]
+```
+
+GmTest (GM) and SimA north of Anchorville, 1,500 units apart (`/move`). Following oneself is ignored; the follow op 1
+(target SimA, distance 500, flags 0x40) runs GmTest to 500 from SimA (0x40 with the target and distance, for him and
+for SimA); the stop op 1 (flags 0x04) stops him and ends the follow.
+
 ## Server shutdown test
 
 ```bash

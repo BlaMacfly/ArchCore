@@ -25,6 +25,8 @@ const MOVE_FAST: i64 = 0x10;
 pub mod move_flag {
     pub const STOP: i64 = 0x04;
     pub const SYNC: i64 = 0x08;
+    /// Suivi d'un personnage (champs 3 cible et 4 distance).
+    pub const FOLLOW: i64 = 0x40;
 }
 
 const SAVE_INTERVAL: Duration = Duration::from_secs(60);
@@ -62,8 +64,8 @@ pub async fn leave(ctx: &WorldCtx, st: &mut WorldState, sid: u32) -> anyhow::Res
     save(ctx, st, sid).await
 }
 
-/// Paquet de déplacement reçu du client.
-pub fn on_move(ctx: &WorldCtx, st: &mut WorldState, sid: u32, packet: &Packet) {
+/// Paquet de déplacement reçu du client (champs d'AGPMOPTIMIZEDCHARMOVE).
+pub fn on_move(ctx: &WorldCtx, st: &mut WorldState, sid: u32, packet: &Fields) {
     let Some(p) = st.players.get_mut(&sid) else { return };
     if !p.in_game {
         return;
@@ -150,6 +152,64 @@ pub fn on_move(ctx: &WorldCtx, st: &mut WorldState, sid: u32, packet: &Packet) {
     refresh(st, sid);
     // Vue autour de la position actuelle, pas de la destination : la marche est suivie par `view_step`.
     send_nearby_npcs(ctx, st, sid, pos);
+}
+
+/// AGPMCHARACTER op 1 du client, déplacement en mini AGPMCHAR_MOVE au champ 5 (Archonia FUN_1404b78d0 et FUN_1404b8750,
+/// aussi dans le client de Webzen) :
+/// - suivi (bouton « Follow » du menu de personnage, `CharSetFollowTarget`) : drapeaux 0x40, champ 2 la cible, champ 3
+///   la distance (500) ; le client l'envoie, immobile, chaque fois que la cible s'éloigne au-delà de 1,3 × la distance.
+///   Le serveur le fait courir jusqu'à cette distance de la cible (point sur la ligne qui les joint), à lui et à ceux qui
+///   le voient, avec la cible et la distance (règle déduite : le client n'avance pas de lui-même) ;
+/// - arrêt (touches relâchées, terrain, action) : drapeaux 0x04, position au champ 0 ; le client s'est déjà arrêté.
+pub fn on_character_move(ctx: &WorldCtx, st: &mut WorldState, sid: u32, packet: &Packet) {
+    use archcore_net::schema::mini;
+    let Some(m) = packet.bytes(5).and_then(|b| archcore_net::decode_mini(&mini::CHAR_MOVE, b).ok()) else { return };
+    let flags = m.int(6).unwrap_or(0);
+    let s = &schema::OPT_CHAR_MOVE;
+    let mut f = Fields::new(s).with(0, packet.int(1).unwrap_or(0)).with(5, flags).with(6, m.int(7).unwrap_or(0));
+    if let Some(pos) = m.vec3(0).filter(Vec3::is_finite) {
+        f.set(1, pos);
+    }
+    let follow = flags & move_flag::FOLLOW != 0 && flags & move_flag::STOP == 0;
+    if follow {
+        let (target, distance) = (m.int(2).unwrap_or(0), m.int(3).unwrap_or(0).clamp(0, u16::MAX as i64));
+        let Some(goal) = follow_goal(st, sid, target as u32, distance as f32) else { return };
+        f = f.with(2, goal).with(3, target).with(4, distance);
+    } else if let Some(dest) = m.vec3(1).filter(Vec3::is_finite) {
+        f.set(2, dest);
+    }
+    on_move(ctx, st, sid, &f);
+    // Suivi : le client attend sa marche du serveur.
+    if follow && st.players.get(&sid).is_some_and(|p| p.follow_target != 0) {
+        let fields = move_fields(st, sid);
+        st.players[&sid].send(&schema::OPT_CHAR_MOVE, fields);
+    }
+}
+
+/// Point où le joueur `sid` doit aller pour suivre `target` (joueur ou monstre qu'il voit) à `distance` : sur la ligne
+/// qui les joint, à `distance` de la cible ; sa position s'il en est déjà assez près ; `None` sans cible valable.
+fn follow_goal(st: &WorldState, sid: u32, target: u32, distance: f32) -> Option<Vec3> {
+    let p = st.players.get(&sid)?;
+    if target == 0 || target == p.ch.id {
+        return None;
+    }
+    let to = match st.by_cid.get(&target).and_then(|s| st.players.get(s)) {
+        Some(o) if p.seen_players.contains(&target) => o.ch.pos(),
+        Some(_) => return None,
+        None => st.monsters.get(target).filter(|_| p.seen_monsters.contains(&target)).map(|m| m.pos)?,
+    };
+    Some(follow_point(p.ch.pos(), to, distance))
+}
+
+/// Point à `distance` de `to` sur le segment qui va de `to` à `from` (`from` s'il en est déjà à `distance` ou moins).
+pub fn follow_point(from: Vec3, to: Vec3, distance: f32) -> Vec3 {
+    let (dx, dz) = (from.x - to.x, from.z - to.z);
+    let d = (dx * dx + dz * dz).sqrt();
+    if d <= distance || d == 0.0 {
+        return from;
+    }
+    let k = distance / d;
+    Vec3::new(to.x + dx * k, to.y, to.z + dz * k)
 }
 
 /// Position refusée par l'anti-triche : le joueur s'arrête à la position que le serveur suit, qui lui est renvoyée
@@ -480,6 +540,17 @@ pub fn spawn_autosave(world: Arc<super::World>) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn point_de_suivi() {
+        let to = Vec3::new(0.0, 50.0, 0.0);
+        let p = follow_point(Vec3::new(1000.0, 0.0, 0.0), to, 500.0);
+        assert_eq!((p.x, p.y, p.z), (500.0, 50.0, 0.0));
+        let p = follow_point(Vec3::new(0.0, 0.0, -2000.0), to, 500.0);
+        assert_eq!((p.x, p.z), (0.0, -500.0));
+        let near = Vec3::new(300.0, 0.0, 0.0);
+        assert_eq!(follow_point(near, to, 500.0).x, 300.0, "déjà assez près : il reste");
+    }
 
     #[test]
     fn pas_de_marche() {

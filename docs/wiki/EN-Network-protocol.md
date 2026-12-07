@@ -270,6 +270,18 @@ beyond it, the packet is ignored and the server sends the client back the positi
 beyond `AntiCheat.MaxPacketsPerSecond` packets per second (burst `AntiCheat.PacketBurst`) packets are ignored, and a
 lasting flood closes the connection.
 
+**Follow and stop (client AGPMCHARACTER op 1).** An Episode 8 system (also in Webzen's client). The character menu
+"Follow" button (`CharSetFollowTarget`, FUN_1404b8c00) keeps the target and a distance of 500 without sending
+anything; the client sends op 1 (type 0x02, field 1 its CID, field 5 AGPMCHAR_MOVE mini: 2 target, 3 distance,
+6 flags 0x40) from its position callback (FUN_1404b78d0) each time the target moves beyond 1.3 × 500, if it is
+standing still and alive. ArchCore then runs it to 500 from the target, on the line joining them, and sends that
+walk (0x40 with the target, distance and flags 0x40) to it and to those who see it (deduced rule: the client does
+not move by itself); accepted target: a player or a monster it sees, not itself. The stop (FUN_1404b8750: keys
+released, blocking terrain, action in progress) is an op 1 with flags 0x04 and the position in field 0: handled like
+a 0x40 stop (follow over). **Op 38** (0x26, FUN_14017af40: CID only, sent when a move comes during an action lock or
+less than 100 ms after the previous one) is an Archonia addition Webzen's client lacks; Archonia registers no
+callback for its reply: ArchCore ignores it.
+
 ## Chat (type 0x0F, AgpmChatting)
 
 1-byte field flags: op, sender CID, channel type, target CID, sender name (49), target name (49),
@@ -514,6 +526,18 @@ subscriber for the op 36 callback (index 0x6F, FUN_1401737f0 has no caller): onl
 item cannot be sold to an NPC ("Sell All" leaves it, as its confirmation text says), destroyed, traded, put up for
 auction or mailed (ArchCore's rules, deduced from that text). Database: `character_items.locked`. ArchCore's choice:
 the request is handled as a toggle of the lock alone (whether Archonia sends a whole flag set is not established).
+
+**Archonia ops 34 to 51, set aside.** Surveyed on 7 December 2026 (builders FUN_1401ca430 to FUN_1401cbb70,
+receiver FUN_1401b0e10); none exists in Webzen's client: they are Archonia additions, outside Episode 8, and their
+rules (odds, costs, appearances) are in no data. User's decision (7 December 2026): not done; the server ignores
+them. 34 and 35 (client → server: moving part or all of a stack of status 0x33 items in the Cash inventory, field
+5 = quantity); 37, 38 and 39 (both ways: Ctrl + click on a page tab of the inventory, the pet bag or the expanded
+inventories, field 19 = page mask, tabs tinted red); 40 (both ways: "SwitchItem" options checkbox, field 19 = 0 or
+1); 41 (server → client: visual effect of field 2 played on the character of field 4); 42 and 43
+(transmogrification: item, consumable, duration 14, 30 or 0 days, appearance list in field 25; result); 44 and 45
+(weapon option reroll, five boxes in field 20; result); 46 to 49 (armour stat reroll and upgrade, two boxes;
+results); 50 and 51 (oread reroll; result). Archonia's result callbacks test the low 32 bits of a pointer instead
+of field 5's value: they almost always show "Success".
 
 **Binding flags (field 19).** Bits read by Archonia's tooltip (0x140547400): 0x8 "Item_Bound_On_Owner" (FUN_1401c29f0,
 first), otherwise 0x1 "Item_Bind_On_Acquire", 0x2 "Item_Bind_On_Equip", 0x4 "Item_Bind_On_Use" (FUN_1401c27b0), in the
@@ -1147,7 +1171,11 @@ a heroic level spends it (`require_charisma_point`), as the client's rollback sh
 charisma, learning answers 6 or 7 (codes of the client's check, which its window does not show: a system message
 comes with them) and upgrading (op 3, field 5) 3 or 4 (1 money, 2 skill points), which the client shows.
 
-Still to do: skill criticals.
+Skill criticals: not displayable. The client never shows a skill hit as critical: its op 8 subscriber
+(FUN_1406985b0, AgcmSkill) sets the action result to 2 (hit) or 5 (miss) from field 0, and the display
+(FUN_1408202a0) only draws the critical number, image and `CriticalSoundEvent` for a normal attack with result 6;
+of field 10, only bit 0x80 (Lens stone) is read. SKILL_CONST's `critical` column (index 0xdf) only feeds critical
+sources (passives, buffs, stones, elixirs), which normal hits already use. ArchCore's choice: skills do not crit.
 
 ## Teleport portals (type 0x31, AgpmEventTeleport)
 

@@ -582,6 +582,8 @@ impl Connection for WorldConn {
             ptype::CHARACTER if matches!(p.int(0), Some(skill_extra::RESURRECTION_BY_OTHER | skill_extra::REQUEST_RESURRECTION_NOW)) => {
                 skill_extra::on_reply(ctx, &mut st, self.sid, &p)
             }
+            // Suivi d'un personnage et arrêt (presence.rs).
+            ptype::CHARACTER if p.int(0) == Some(1) => presence::on_character_move(ctx, &mut st, self.sid, &p),
             ptype::CHARACTER => debug!("[world] #{} AGPMCHARACTER op {:?} (ignoré)", s.id(), p.int(0)),
             ptype::CHATTING => chat::on_chatting(&world, &mut st, self.sid, &p).await?,
             ptype::OPT_CHAR_MOVE => presence::on_move(ctx, &mut st, self.sid, &p),

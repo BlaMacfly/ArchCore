@@ -112,7 +112,7 @@
   client, suivi du maître, propensions attaque, défense et ombre (op 2), monstres qui ripostent contre l'invocation,
   expérience et butin au maître, fin à l'expiration, à la mort, à la téléportation ou au départ du maître et au-delà
   de la limite. Règles d'ArchCore décrites dans [[Protocole réseau|FR-Protocole-reseau]]. Validé au simulateur le
-  28 octobre 2026 (scénario `summons`), à confirmer en jeu ; fenêtres de cible d'ArchRust à faire. Restent
+  28 octobre 2026 (scénario `summons`), à confirmer en jeu ; fenêtres de cible faites dans ArchRust (`hud_summons.rs`). Restent
   l'apprivoisement, Call on Nature et Evil Light (pas de créature dans les données) et les pièges de faille.
 - Inventaire Cash et sac du familier (type 0x04, statuts 51 et 13) : objets marqués « Cash » rangés dans l'inventaire
   Cash (mini Cash au champ 23, objets Cash déjà en base déplacés à l'entrée en jeu) ; familier utilisé = objet « en
@@ -121,8 +121,9 @@
   séparation de piles, objets gardés au rappel, ramassage vers le sac quand l'inventaire est plein, bouton « Auto Pick
   Up » (op 30) enregistré. Écartés (ajouts d'Archonia) : marquage des sacs (ops 37/38), « Sell All », familiers 14821
   à 15674. Règles d'ArchCore décrites dans [[Protocole réseau|FR-Protocole-reseau]]. Validé au simulateur le
-  1er novembre 2026 (scénario `petbag`), à confirmer en jeu ; fenêtres `UI_SubInventory` et `UI_CashInven` d'ArchRust
-  à faire. Restent l'endurance des familiers (Pet Feed) et la boutique Chantra.
+  1er novembre 2026 (scénario `petbag`), à confirmer en jeu ; fenêtres `UI_SubInventory` et `UI_CashInven` faites
+  dans ArchRust, boutique Cash faite le 18 novembre 2026 (`cashmall.rs`). L'endurance des familiers (Pet Feed) reste
+  sans objet : le client décode son paquet sans rien en ranger (`lifetime.rs`).
 - Discussion : préfixes d'Archonia lus par le serveur (« /p », « /g », « /s » envoyés en type 0, avant les commandes
   MJ ; commande inconnue d'un joueur ignorée), cri local « [Shout] » (`Chat.ShoutRange`), cris de zone (type 0x4C :
   `/race`, `/scream`, `/warn`, un objet consommé par message, un cri par seconde), salons de discussion (type 0x2C :
@@ -409,10 +410,11 @@
    oublié, op 10) ; **op 7** au retour refusé en combat (sans effet visible dans les deux clients). Simulateur :
    `sim scroll`. Liens d'objet de la discussion faits dans ArchRust le 19 novembre 2026 (Ctrl + clic, balise
    `<ITEM::IID::nom>` d'Archonia). Renforcement, sockets et pierres d'un objet d'autrui : AGPMITEMCONVERT op 0
-   après l'op 32 (22 novembre 2026). Restent : ops d'Archonia que le serveur ignore (AgpmItem 34 à 51 sauf le verrou, op 36 fait : tri des sacs,
-   transmogrification, relances d'options ; AgpmCharacter 1 et 38), types que le client de Webzen envoie déjà et
-   qu'ArchCore refuse à la réception (AgcmRecruit 0x0A, AgpmCashMall 0x2E, AgpmCasper 0x19, AgpmScript 0x45,
-   AgpmAdmin 0x12 ; voir [[Protocole réseau|FR-Protocole-reseau]]).
+   après l'op 32 (22 novembre 2026). AgpmCharacter op 1 du client (suivi et arrêt, épisode 8) faite le 7 décembre 2026
+   (scénario `follow`) ; écartées le même jour, ajouts d'Archonia : AgpmCharacter op 38 et AgpmItem 34 à 51 (sauf
+   le verrou, op 36, fait). Types que le client de Webzen envoie (AgcmRecruit
+   0x0A, AgpmCashMall 0x2E, AgpmCasper 0x19, AgpmScript 0x45, AgpmAdmin 0x12) : faits le 18 novembre 2026 (voir
+   [[Protocole réseau|FR-Protocole-reseau]]).
 
 00000. Traductions d'ArchCore (10 novembre 2026) : textes de Webzen qu'une langue n'a pas, traduits hors du dépôt
    (`../data/traductions/<langue>.tsv`) et lus par `archcore import … --webzen … --traductions <dossier>` (source
@@ -468,7 +470,7 @@
    validés au simulateur le 25 octobre 2026 ; partage des dégâts (Divine Protection, Martyr's Mark), purges
    (Antimagic, Cure, Disentangle…), défense ignorée (Lethal Attack, Stunner), points héroïques gagnés au niveau et
    charisme (enregistré, dépensé par les compétences héroïques ; son gain attend le combat entre joueurs, `/charisma` en attendant)
-   validés au simulateur le 26 octobre 2026 ; tout reste à confirmer en jeu. Restent les critiques des compétences.
+   validés au simulateur le 26 octobre 2026 ; tout reste à confirmer en jeu. Critiques des compétences : le client ne les affiche pas, les compétences n'en font pas (7 décembre 2026).
 5. Conversion des objets (sockets, pierres d'esprit, renforcement) et dégâts élémentaires des coups normaux :
    validés au simulateur le 25 octobre 2026, à confirmer en jeu ; options des objets (tirage à la création,
    effet sur le porteur) ; runes ; runes à compétence (pierres de prière de glace, de foudre, de poison) et options à

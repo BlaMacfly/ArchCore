@@ -109,7 +109,7 @@
   defense and shadow propensities (op 2), monsters fighting back against the summon, experience and loot to the
   master, end on expiry, on death, when the master teleports or leaves, and beyond the limit. ArchCore's rules are
   described in [[Network protocol|EN-Network-protocol]]. Validated with the simulator on 28 October 2026 (`summons`
-  scenario), to be confirmed in game; ArchRust target windows still to do. Taming, Call on Nature and Evil Light (no
+  scenario), to be confirmed in game; target windows done in ArchRust (`hud_summons.rs`). Taming, Call on Nature and Evil Light (no
   creature in the data) and rift traps remain.
 - Cash inventory and pet bag (type 0x04, statuses 51 and 13): items marked "Cash" stored in the Cash inventory (Cash
   mini-packet in field 23, Cash items already in the database moved when entering the world); a pet in use = item "in
@@ -118,8 +118,9 @@
   recalled, loot into the bag when the inventory is full, "Auto Pick Up" button (op 30) saved. Left out (Archonia
   additions): bag marking (ops 37/38), "Sell All", pets 14821 to 15674. ArchCore's rules are described in
   [[Network protocol|EN-Network-protocol]]. Validated with the simulator on 1 November 2026 (`petbag` scenario), to be
-  confirmed in game; ArchRust `UI_SubInventory` and `UI_CashInven` windows still to do. Pet stamina (Pet Feed) and the
-  Chantra shop remain.
+  confirmed in game; ArchRust `UI_SubInventory` and `UI_CashInven` windows done, Cash shop done on 18 November 2026
+  (`cashmall.rs`). Pet stamina (Pet Feed) stays moot: the client decodes its packet without storing anything
+  (`lifetime.rs`).
 - Chat: Archonia's prefixes read by the server ("/p", "/g", "/s" sent as type 0, before GM commands; a player's
   unknown command is ignored), local "[Shout]" (`Chat.ShoutRange`), area shouts (type 0x4C: `/race`, `/scream`,
   `/warn`, one item used up per message, one shout per second), chat rooms (type 0x2C: public, private, guild,
@@ -389,10 +390,11 @@
    kind 4); **op 8** (give up a round trip's return: point forgotten, op 10); **op 7** when a return is refused in
    combat (no visible effect in either client). Simulator: `sim scroll`. Chat item links done in ArchRust on 19 November 2026 (Ctrl + click,
    Archonia's `<ITEM::IID::name>` tag). Another player's item upgrade, sockets and stones:
-   AGPMITEMCONVERT op 0 after op 32 (22 November 2026). Remaining: Archonia ops the server ignores (AgpmItem
-   34 to 51 except the lock, op 36 done: bag sorting, transmogrification, option rerolls; AgpmCharacter 1 and 38), types Webzen's client
-   already sends and ArchCore refuses on receipt (AgcmRecruit 0x0A, AgpmCashMall 0x2E, AgpmCasper 0x19, AgpmScript
-   0x45, AgpmAdmin 0x12; see [[Network protocol|EN-Network-protocol]]).
+   AGPMITEMCONVERT op 0 after op 32 (22 November 2026). Client AgpmCharacter op 1 (follow and stop, Episode 8) done on
+   7 December 2026 (`follow` scenario); set aside the same day, Archonia additions: AgpmCharacter op 38 and AgpmItem
+   34 to 51 (except the lock, op 36, done). Types Webzen's client
+   sends (AgcmRecruit 0x0A, AgpmCashMall 0x2E, AgpmCasper 0x19, AgpmScript 0x45, AgpmAdmin 0x12): done on
+   18 November 2026 (see [[Network protocol|EN-Network-protocol]]).
 
 00000. ArchCore translations (10 November 2026): Webzen texts a language lacks, translated outside the repository
    (`../data/traductions/<language>.tsv`) and read by `archcore import … --webzen … --traductions <folder>` (source
@@ -449,7 +451,7 @@
    simulator on 25 October 2026; damage sharing (Divine Protection, Martyr's Mark), dispels (Antimagic, Cure,
    Disentangle…), ignored defense (Lethal Attack, Stunner), heroic points earned with levels and charisma (saved, spent
    by heroic skills; earning it waits for player-versus-player fights, `/charisma` meanwhile) validated with the simulator on
-   26 October 2026; all to be confirmed in game. Skill criticals remain.
+   26 October 2026; all to be confirmed in game. Skill criticals: the client does not show them, skills do not crit (7 December 2026).
 5. Item conversion (sockets, spirit stones, reinforcement) and elemental damage on normal hits: checked with
    the simulator on 25 October 2026, still to confirm in game; item options (rolled on creation, effect on the
    wearer); runes; skill runes (ice, lightning and poison prayer stones) and triggered options (critical, stun,

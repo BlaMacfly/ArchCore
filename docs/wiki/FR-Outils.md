@@ -465,6 +465,16 @@ ARCHCORE_CONF_DIR=config/test archcore sim fixedoptions [compte mdp perso]
 GmTest (MJ) crée par `/create` des équipements dont le modèle a des options fixes (« OptionTID ») : la base porte
 exactement ces options, dans l'ordre. Les objets créés sont ensuite supprimés.
 
+## Test du suivi
+
+```bash
+archcore sim follow [compteA mdpA persoA compteB mdpB persoB]
+```
+
+GmTest (MJ) et SimA au nord d'Anchorville, 1 500 unités d'écart (`/move`). Un suivi de soi-même est ignoré ; l'op 1
+de suivi (cible SimA, distance 500, drapeaux 0x40) fait courir GmTest jusqu'à 500 de SimA (0x40 avec la cible et la
+distance, chez lui et chez SimA) ; l'op 1 d'arrêt (drapeaux 0x04) l'arrête et termine le suivi.
+
 ## Test de l'arrêt du serveur
 
 ```bash

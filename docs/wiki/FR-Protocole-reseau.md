@@ -275,6 +275,19 @@ champs 1 et 2 égaux, drapeaux `0x0C`, puis AGPMCHARACTER op 1 champ 5), comme u
 contrôlés. Toutes connexions confondues, au-delà de `AntiCheat.MaxPacketsPerSecond` paquets par seconde (rafale
 `AntiCheat.PacketBurst`) les paquets sont ignorés, et une inondation qui dure ferme la connexion.
 
+**Suivi et arrêt (AGPMCHARACTER op 1 du client).** Système de l'épisode 8 (aussi dans le client de Webzen). Le
+bouton « Follow » du menu de personnage (`CharSetFollowTarget`, FUN_1404b8c00) retient la cible et une distance de
+500 sans rien envoyer ; le client envoie l'op 1 (type 0x02, champ 1 son CID, champ 5 mini AGPMCHAR_MOVE : 2 cible,
+3 distance, 6 drapeaux 0x40) depuis son rappel de position (FUN_1404b78d0) chaque fois que la cible s'éloigne
+au-delà de 1,3 × 500, s'il est immobile et vivant. ArchCore le fait alors courir jusqu'à 500 de la cible, sur la
+ligne qui les joint, et envoie cette marche (0x40 avec la cible, la distance et les drapeaux 0x40) à lui et à ceux
+qui le voient (règle déduite : le client n'avance pas de lui-même) ; cible acceptée : un joueur ou un monstre qu'il
+voit, pas lui-même. L'arrêt (FUN_1404b8750 : touches relâchées, terrain bloquant, action en cours) est une op 1 aux
+drapeaux 0x04 avec la position au champ 0 : traité comme l'arrêt d'un 0x40 (suivi terminé). L'**op 38** (0x26,
+FUN_14017af40 : CID seul, envoyée quand un déplacement arrive pendant un blocage d'action ou moins de 100 ms après le
+précédent) est un ajout d'Archonia que le client de Webzen n'a pas ; Archonia n'inscrit aucun rappel pour sa
+réponse : ArchCore l'ignore.
+
 ## Discussion (type 0x0F, AgpmChatting)
 
 Drapeaux de champs sur 1 octet : op, CID émetteur, type de canal, CID cible, nom émetteur (49),
@@ -528,6 +541,19 @@ affiche « Item_Locked_Type » (« Locked ») dans l'info-bulle au bit 0x2000. U
 marchand (« Sell All » le laisse, comme le dit sa confirmation), ne se détruit pas, ne s'échange pas, ne se met pas en
 vente et ne part pas par courrier (règles d'ArchCore, déduites de ce texte). En base : `character_items.locked`. Choix
 d'ArchCore : la demande bascule le seul verrou (qu'Archonia envoie un ensemble de drapeaux n'est pas établi).
+
+**Ops 34 à 51 d'Archonia, écartées.** Relevées le 7 décembre 2026 (constructeurs FUN_1401ca430 à FUN_1401cbb70,
+réception FUN_1401b0e10) ; aucune n'existe dans le client de Webzen : ce sont des ajouts d'Archonia, hors de
+l'épisode 8, et leurs règles (chances, coûts, apparences) ne sont dans aucune donnée. Décision de l'utilisateur
+(7 décembre 2026) : non faites ; le serveur les ignore. 34 et 35 (client → serveur : déplacement d'une partie ou de
+toute une pile d'objets au statut 0x33 dans l'inventaire Cash, champ 5 = quantité) ; 37, 38 et 39 (les deux sens :
+Ctrl + clic sur un onglet de page de l'inventaire, du sac du familier ou des inventaires étendus, champ 19 = masque
+des pages, onglets marqués en rouge) ; 40 (les deux sens : case « SwitchItem » des options, champ 19 = 0 ou 1) ;
+41 (serveur → client : effet visuel au champ 2 joué sur le personnage du champ 4) ; 42 et 43 (transmogrification :
+objet, consommable, durée 14, 30 ou 0 jours, liste d'apparences au champ 25 ; résultat) ; 44 et 45 (relance des
+options d'arme, cinq cases au champ 20 ; résultat) ; 46 à 49 (relance et amélioration des stats d'armure, deux
+cases ; résultats) ; 50 et 51 (relance d'oread ; résultat). Les rappels de résultat d'Archonia testent les 32 bits
+bas d'un pointeur au lieu de la valeur du champ 5 : ils affichent presque toujours « Success ».
 
 **Drapeaux de liaison (champ 19).** Bits lus par l'info-bulle d'Archonia (0x140547400) : 0x8 « Item_Bound_On_Owner »
 (FUN_1401c29f0, prioritaire), sinon 0x1 « Item_Bind_On_Acquire », 0x2 « Item_Bind_On_Equip », 0x4 « Item_Bind_On_Use »
@@ -1197,7 +1223,12 @@ retour arrière du client le laisse voir. Faute de points héroïques ou de char
 (codes du contrôle du client, que sa fenêtre n'affiche pas : un message système les accompagne) et
 l'amélioration (op 3, champ 5) 3 ou 4 (1 argent, 2 points de compétence), que le client affiche.
 
-Restent à faire : critiques des compétences.
+Critiques des compétences : non affichables. Le client ne montre jamais un coup de compétence en critique : son
+abonné à l'op 8 (FUN_1406985b0, AgcmSkill) fixe le résultat de l'action à 2 (touché) ou 5 (raté) d'après le champ 0,
+et l'affichage (FUN_1408202a0) ne fait le chiffre critique, l'image et `CriticalSoundEvent` que pour une attaque
+normale au résultat 6 ; du champ 10, seul le bit 0x80 (pierre de Lens) est lu. La colonne `critical` de
+SKILL_CONST (index 0xdf) ne sert qu'aux sources de critique (passives, buffs, pierres, élixirs), que les coups
+normaux prennent déjà. Choix d'ArchCore : les compétences ne font pas de critique.
 
 ## Portails de téléportation (type 0x31, AgpmEventTeleport)
 
