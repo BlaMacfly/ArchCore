@@ -490,8 +490,9 @@ pub(super) async fn run(world: &Arc<World>, st: &mut WorldState, sid: u32, gm_le
             match create_item(ctx, st, name, tid as u32, qty, bound).await? {
                 Err("character") => err(format!("personnage introuvable : {name}")),
                 Err("item") => err(format!("objet inconnu : TID {tid}")),
+                Err("cash") => err("un objet Cash ne se lie pas (dernier nombre à 0)"),
                 Err(_) => err(format!("inventaire plein pour {name}")),
-                Ok((item, ch)) => Ok(format!("{qty} × {item} (TID {tid}) donné(s) à {ch}{}.", if bound { ", non échangeable(s)" } else { "" })),
+                Ok((item, ch)) => Ok(format!("{qty} × {item} (TID {tid}) donné(s) à {ch}{}.", if bound { ", lié(s) au personnage" } else { "" })),
             }
         }
         "compensation" => {

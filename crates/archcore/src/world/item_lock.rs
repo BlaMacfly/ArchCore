@@ -25,6 +25,16 @@ pub fn is_locked(st: &WorldState, sid: u32, iid: u32) -> bool {
     st.players.get(&sid).is_some_and(|p| p.inventory.locked.contains(&iid))
 }
 
+/// Refus d'une action qui ferait quitter son personnage à un objet lié par un MJ (`/create … 1`) : message au joueur,
+/// vrai si refusé. Règle d'ArchCore : « non échangeable » sans exception, parchemin Marvel compris.
+pub fn refuse_bound(st: &WorldState, sid: u32, iid: u32, what: &str) -> bool {
+    if !super::items::iid_bound(iid) {
+        return false;
+    }
+    send_system(st, sid, &format!("Objet lié à votre personnage : {what} impossible."));
+    true
+}
+
 /// Refus d'une action sur un objet verrouillé : message au joueur, vrai si refusé.
 pub fn refuse_locked(st: &WorldState, sid: u32, iid: u32, what: &str) -> bool {
     if !is_locked(st, sid, iid) {
@@ -34,9 +44,15 @@ pub fn refuse_locked(st: &WorldState, sid: u32, iid: u32, what: &str) -> bool {
     true
 }
 
-/// À l'entrée en jeu, les objets verrouillés : op 36 (ArchRust) et op 2 au champ 19 (Archonia, qui ignore l'op 36).
+/// À l'entrée en jeu, les objets verrouillés : op 36 (ArchRust) et op 2 au champ 19 (Archonia, qui ignore l'op 36) ;
+/// les objets liés par un MJ et non verrouillés : op 2 aux drapeaux de liaison (l'instantané d'entrée n'en porte pas).
 pub fn on_enter(st: &WorldState, sid: u32) {
     let Some(p) = st.players.get(&sid) else { return };
+    let inv = &p.inventory;
+    let held = inv.items.values().chain(inv.equipment.values()).chain(inv.cash.values()).chain(inv.sub.values()).chain(inv.charging.values()).chain(p.bank.items.values());
+    for i in held.filter(|i| super::items::iid_bound(i.iid) && !inv.locked.contains(&i.iid)) {
+        p.send_raw(status_flags_update(i.iid, i.tid, p.ch.id, false));
+    }
     for iid in &p.inventory.locked {
         p.send_raw(status_flag_packet(*iid, p.ch.id, true));
         let held = p.inventory.get_usable(*iid).or_else(|| p.inventory.equipment.values().find(|i| i.iid == *iid)).or_else(|| p.bank.items.get(iid));

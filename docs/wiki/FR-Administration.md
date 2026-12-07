@@ -131,7 +131,11 @@ Limites actuelles :
 - Les taux d'expérience, d'or et de butin s'appliquent ; ceux du butin unique, du charisme, du
   prestige et le bonus de discussion sont gardés mais sans effet, faute des systèmes correspondants.
 - Les interdictions de discussion sont gardées en mémoire et disparaissent au redémarrage.
-- Avec `/create`, le dernier nombre (« non échangeable ») n'est pas encore enregistré.
+- Avec `/create`, le dernier nombre à 1 lie l'objet à son personnage (7 décembre 2026, colonne
+  `character_items.bound`) : il arrive dans une case à lui, jamais sur une pile, avec les drapeaux de liaison
+  d'origine (info-bulle `Item_Bound_On_Owner`) ; il ne s'échange pas (parchemin Marvel compris), ne part ni par courrier,
+  ni aux enchères, ni à l'entrepôt de guilde, mais se vend au marchand, se range en banque et se détruit. Une pile
+  liée ne se réunit qu'avec une pile liée et ses parts restent liées. Règles d'ArchCore ; refusé pour un objet Cash.
 - À vérifier avec le vrai client : l'animation de mort de `/kill`. Après `/move`, le MJ est posé à la
   hauteur du sol (`map_height`) ; hors de la carte des hauteurs, il garde son altitude.
 - Le client envoie lui-même `/move` quand on tape un numéro de point de passage dans la discussion.

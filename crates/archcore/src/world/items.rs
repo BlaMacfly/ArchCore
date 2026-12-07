@@ -50,6 +50,42 @@ pub const STATUS_FLAG_BOUND_ON_OWNER: i64 = 0x8;
 /// lit sans recevoir le catalogue.
 static BOUND_TIDS: std::sync::RwLock<BTreeSet<u32>> = std::sync::RwLock::new(BTreeSet::new());
 
+/// Exemplaires liés à leur personnage par un MJ (`/create … 1`, colonne `character_items.bound`), remplis au
+/// chargement des inventaires : les IID étant uniques dans toute la base, un seul registre suffit, lu par les paquets
+/// d'objets et les fusions de piles sans accès à l'inventaire.
+static BOUND_IIDS: std::sync::RwLock<BTreeSet<u32>> = std::sync::RwLock::new(BTreeSet::new());
+
+/// L'exemplaire `iid` est lié à son personnage par un MJ.
+pub fn iid_bound(iid: u32) -> bool {
+    BOUND_IIDS.read().map(|s| s.contains(&iid)).unwrap_or(false)
+}
+
+/// Deux exemplaires peuvent se réunir en une pile : tous deux liés, ou aucun.
+pub fn same_binding(a: u32, b: u32) -> bool {
+    iid_bound(a) == iid_bound(b)
+}
+
+fn note_bound(iids: impl IntoIterator<Item = u32>) {
+    if let Ok(mut s) = BOUND_IIDS.write() {
+        s.extend(iids);
+    }
+}
+
+/// Lie l'exemplaire `iid` à son personnage (en base et au registre).
+pub async fn bind_iid(db: &Databases, iid: u32) -> anyhow::Result<()> {
+    db.characters.exec("UPDATE character_items SET bound = 1 WHERE id = ?", (iid,)).await?;
+    note_bound([iid]);
+    Ok(())
+}
+
+/// Pile `new_iid` détachée de `from` : liée si `from` l'est.
+pub async fn inherit_binding(db: &Databases, from: u32, new_iid: u32) -> anyhow::Result<()> {
+    if iid_bound(from) {
+        bind_iid(db, new_iid).await?;
+    }
+    Ok(())
+}
+
 /// Ajoute des modèles liés dès l'obtention (chargement du catalogue, tests).
 pub fn set_bound_tids(tids: impl IntoIterator<Item = u32>) {
     if let Ok(mut bound) = BOUND_TIDS.write() {
@@ -65,12 +101,17 @@ pub fn status_flags(tid: u32, locked: bool) -> i64 {
     (if bound { STATUS_FLAG_BIND_ON_ACQUIRE | STATUS_FLAG_BOUND_ON_OWNER } else { 0 }) | if locked { STATUS_FLAG_LOCKED } else { 0 }
 }
 
+/// Drapeaux d'état de l'exemplaire `iid` : ceux du modèle, plus la liaison posée par un MJ (mêmes bits 0x1 | 0x8).
+pub fn item_status_flags(iid: u32, tid: u32, locked: bool) -> i64 {
+    status_flags(tid, locked) | if iid_bound(iid) { STATUS_FLAG_BIND_ON_ACQUIRE | STATUS_FLAG_BOUND_ON_OWNER } else { 0 }
+}
+
 /// AGPMITEM op 2 des seuls drapeaux d'état d'un objet (champ 19) : verrou posé ou levé, objets verrouillés à
 /// l'entrée en jeu. Archonia n'a aucun abonné au rappel de l'op 36 (index 0x6F) : seuls les ops 0 et 2 mettent ses
 /// drapeaux à jour.
 pub fn status_flags_update(iid: u32, tid: u32, owner: u32, locked: bool) -> Vec<u8> {
     let s = &schema::ITEM;
-    build_packet(s, &Fields::new(s).with(0, item_op::UPDATE).with(2, iid).with(3, tid).with(4, owner).with(19, status_flags(tid, locked)))
+    build_packet(s, &Fields::new(s).with(0, item_op::UPDATE).with(2, iid).with(3, tid).with(4, owner).with(19, item_status_flags(iid, tid, locked)))
 }
 
 /// AGPMITEM op 36 : drapeaux de statut de l'objet `iid` (champ 19).
@@ -208,7 +249,7 @@ pub fn item_add_with_cash(i: &InventoryItem, owner: u32, status: i64, grid: Opti
     let f = f.with_opt(grid_field(status), grid.filter(|_| sends_grid(status)).map(grid_mini));
     let f = f.with_opt(23, cash);
     // Objet lié : drapeaux de liaison (champ 19) ; le verrou suit par l'op 2 (`item_lock.rs`).
-    let f = f.with_opt(19, Some(status_flags(i.tid, false)).filter(|v| *v != 0));
+    let f = f.with_opt(19, Some(item_status_flags(i.iid, i.tid, false)).filter(|v| *v != 0));
     // Durabilité entamée : facteur « objet » (champ 10) ; pleine, le client garde celle du modèle.
     let f = f.with_opt(10, (i.durability >= 0).then(|| durability_factors(i.durability)));
     build_packet(s, &f.with_opt(20, (!i.options.is_empty()).then(|| super::options::options_mini(&i.options))))
@@ -802,6 +843,10 @@ impl Inventory {
         if let Ok(rows) = db.characters.rows("SELECT id FROM character_items WHERE character_id = ? AND locked <> 0", (character_id,)).await {
             inv.locked = rows.iter().map(|r| col::<u32>(r, "id")).collect();
         }
+        // Objets liés par un MJ (registre `BOUND_IIDS`), inventaire et banque ; rien si la colonne manque.
+        if let Ok(rows) = db.characters.rows("SELECT id FROM character_items WHERE character_id = ? AND bound <> 0", (character_id,)).await {
+            note_bound(rows.iter().map(|r| col::<u32>(r, "id")));
+        }
         // Objets en cours d'utilisation à la sortie, repris à l'entrée (consumables.rs) ; rien si la colonne manque.
         if let Ok(rows) = db.characters.rows("SELECT id FROM character_items WHERE character_id = ? AND in_use <> 0", (character_id,)).await {
             inv.resume = rows.iter().map(|r| col::<u32>(r, "id")).collect();
@@ -850,7 +895,7 @@ impl Inventory {
 
     /// L'inventaire Cash peut-il recevoir `count` objets `tid` (pile existante ou place libre) ?
     pub fn cash_has_room(&self, tid: u32, count: i64, max_stack: i64) -> bool {
-        self.cash.values().any(|i| max_stack > 1 && i.tid == tid && i.count + count <= max_stack) || free_in(&self.cash, CASH_INVENTORY, None).is_some()
+        self.cash.values().any(|i| max_stack > 1 && i.tid == tid && !iid_bound(i.iid) && i.count + count <= max_stack) || free_in(&self.cash, CASH_INVENTORY, None).is_some()
     }
 
     /// Ajoute `count` objets au sac du familier (pile existante, sinon première case libre). `None` s'il est plein.
@@ -862,7 +907,7 @@ impl Inventory {
     async fn add_to(&mut self, db: &Databases, tid: u32, count: i64, max_stack: i64, stored: i64) -> anyhow::Result<Option<(InventoryItem, bool)>> {
         let character_id = self.character_id;
         let (map, dims) = if stored == stored_status::CASH_INVENTORY { (&mut self.cash, CASH_INVENTORY) } else { (&mut self.sub, SUB_INVENTORY) };
-        if let Some(pile) = map.values_mut().find(|i| max_stack > 1 && i.tid == tid && i.count + count <= max_stack) {
+        if let Some(pile) = map.values_mut().find(|i| max_stack > 1 && i.tid == tid && !iid_bound(i.iid) && i.count + count <= max_stack) {
             pile.count += count;
             db.characters.exec("UPDATE character_items SET count = ? WHERE id = ?", (pile.count, pile.iid)).await?;
             return Ok(Some((pile.clone(), false)));
@@ -936,7 +981,7 @@ impl Inventory {
         if max_stack <= 1 {
             return None;
         }
-        self.items.values().find(|i| i.tid == tid && i.count + count <= max_stack).map(|i| i.iid)
+        self.items.values().find(|i| i.tid == tid && !iid_bound(i.iid) && i.count + count <= max_stack).map(|i| i.iid)
     }
 
     /// Ajoute `count` objets : sur une pile existante si possible, sinon dans la case voulue (si libre)
@@ -946,6 +991,17 @@ impl Inventory {
         let (sql, params) = self.placement_sql(tid, count, place);
         let iid = db.characters.exec(sql, params).await? as u32;
         Ok(Some(self.apply_placement(tid, count, place, iid)))
+    }
+
+    /// Ajoute `count` objets liés à leur personnage (`/create … 1`) : toujours une nouvelle case, jamais sur une pile.
+    /// `None` si l'inventaire est plein.
+    pub async fn add_bound(&mut self, db: &Databases, tid: u32, count: i64) -> anyhow::Result<Option<InventoryItem>> {
+        let Some(g) = self.free_slot() else { return Ok(None) };
+        let place = Placement::Slot(g);
+        let (sql, params) = self.placement_sql(tid, count, place);
+        let iid = db.characters.exec(sql, params).await? as u32;
+        bind_iid(db, iid).await?;
+        Ok(Some(self.apply_placement(tid, count, place, iid).0))
     }
 
     /// Place de `count` objets ajoutés : pile existante si possible, sinon case voulue (si libre) ou première
@@ -1124,7 +1180,7 @@ impl Inventory {
     /// pile réunie (`from` disparaît).
     pub async fn merge(&mut self, db: &Databases, from: u32, into: u32, max_stack: i64) -> anyhow::Result<Option<InventoryItem>> {
         let (Some(a), Some(b)) = (self.items.get(&from), self.items.get(&into)) else { return Ok(None) };
-        if from == into || a.tid != b.tid || a.count + b.count > max_stack {
+        if from == into || a.tid != b.tid || !same_binding(from, into) || a.count + b.count > max_stack {
             return Ok(None);
         }
         let total = a.count + b.count;
@@ -1154,6 +1210,7 @@ impl Inventory {
                 (INSERT_ITEM, (self.character_id, tid, stored_status::INVENTORY, grid[0], grid[1], grid[2], n).into()),
             ])
             .await? as u32;
+        inherit_binding(db, iid, new_iid).await?;
         let part = InventoryItem { iid: new_iid, tid, count: n, grid, conv: Default::default(), options: Vec::new(), durability: DURABILITY_FULL };
         self.items.insert(new_iid, part.clone());
         let origin = self.items.get_mut(&iid).unwrap();
@@ -1176,6 +1233,21 @@ impl Inventory {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn piles_liees_a_part() {
+        let mut inv = Inventory { character_id: 1, ..Default::default() };
+        let pile = |iid: u32, grid: Grid| InventoryItem { iid, tid: 4_190_001, count: 5, grid, conv: Default::default(), options: Vec::new(), durability: DURABILITY_FULL };
+        inv.items.insert(900_001, pile(900_001, [0, 0, 0]));
+        note_bound([900_001]);
+        assert!(iid_bound(900_001) && !iid_bound(900_002));
+        assert_eq!(inv.stack_for(4_190_001, 1, 9999), None, "une pile liée ne reçoit rien");
+        inv.items.insert(900_002, pile(900_002, [0, 0, 1]));
+        assert_eq!(inv.stack_for(4_190_001, 1, 9999), Some(900_002));
+        assert!(!same_binding(900_001, 900_002) && same_binding(900_002, 900_003));
+        assert_eq!(item_status_flags(900_001, 4_190_001, false), STATUS_FLAG_BIND_ON_ACQUIRE | STATUS_FLAG_BOUND_ON_OWNER);
+        assert_eq!(item_status_flags(900_002, 4_190_001, true), STATUS_FLAG_LOCKED);
+    }
 
     #[test]
     fn premiere_case_libre() {

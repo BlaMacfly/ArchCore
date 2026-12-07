@@ -4,6 +4,9 @@
 //! `locked` = 1). La destruction (op 21) est refusée : l'épée reste, y compris après une nouvelle entrée en jeu.
 //! Déverrouillée (← op 36 à 0), elle se détruit (op 1). Chaque réponse est suivie d'une op 2 aux drapeaux complets
 //! (champ 19), seule lue par Archonia ; à l'entrée en jeu aussi.
+//!
+//! Objet lié par un MJ : `/create "GmTest" 11 1 1` donne une épée aux drapeaux de liaison 0x1 | 0x8 (op 0, champ 19),
+//! en base `bound` = 1, relus à l'entrée en jeu (op 2) ; le refus à l'échange est vérifié par `sim trade`.
 
 use super::{character_id, enter_world, step, InWorld, Recv};
 use archcore_net::schema::{self, chat_type};
@@ -11,6 +14,8 @@ use archcore_net::Fields;
 
 const SWORD: i64 = 11;
 const LOCKED: i64 = 0x2000;
+/// Lié dès l'obtention et lié au propriétaire.
+const BOUND: i64 = 0x1 | 0x8;
 
 fn say(w: &InWorld, text: &str) -> Fields {
     let ch = &schema::CHATTING;
@@ -75,6 +80,24 @@ pub async fn run(user: &str, pass: &str, char_name: &str) -> anyhow::Result<()> 
     w.world.send(it, Fields::new(it).with(0, 21).with(2, sword).with(4, w.cid as i64)).await?;
     w.world.expect_where(|q| q.is(it, Some(1)) && q.int(2) == Some(sword), 3000, "destruction").await?;
     println!("  ✓ op 36 à 0, épée détruite (op 1)");
+
+    step("épée liée par un MJ (/create … 1)");
+    tokio::time::sleep(std::time::Duration::from_millis(150)).await;
+    w.world.send(&schema::CHATTING, say(&w, &format!("/create \"{char_name}\" {SWORD} 1 1"))).await?;
+    let made = w.world.expect_where(|q| q.is(it, Some(0)) && q.int(3) == Some(SWORD), 3000, "épée liée reçue").await?;
+    let bound = made.int(2).unwrap_or(0);
+    let row = db.characters.first("SELECT bound FROM character_items WHERE id = ?", (bound,)).await?;
+    let in_db = row.map(|r| crate::db::col::<i64>(&r, "bound")).unwrap_or(-1);
+    anyhow::ensure!(made.int(19) == Some(BOUND) && in_db == 1, "op 0 : drapeaux {:?}, en base bound = {in_db}", made.int(19));
+    println!("  ✓ op 0 au champ 19 = 0x9, en base bound = 1");
+    drop(w);
+    let mut w = enter_world(&cfg, user, pass, char_name, "").await?;
+    let flags = w.login_item_flags.iter().find(|(iid, _)| *iid == bound).map(|(_, f)| *f);
+    anyhow::ensure!(flags == Some(BOUND), "op 2 à l'entrée : drapeaux {flags:?}");
+    println!("  ✓ op 2 au champ 19 = 0x9 à l'entrée");
+    w.world.send(it, Fields::new(it).with(0, 21).with(2, bound).with(4, w.cid as i64)).await?;
+    w.world.expect_where(|q| q.is(it, Some(1)) && q.int(2) == Some(bound), 3000, "destruction de l'épée liée").await?;
+    println!("  ✓ épée liée détruite (op 1)");
     println!("\nverrou des objets : OK");
     Ok(())
 }

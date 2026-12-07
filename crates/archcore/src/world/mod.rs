@@ -1199,12 +1199,17 @@ pub async fn create_item(ctx: &WorldCtx, st: &mut WorldState, name: &str, tid: u
             None => return Ok(Err("item")),
         },
     };
-    let note = if bound { " (non échangeable : non enregistré)" } else { "" };
+    let note = if bound { " (lié au personnage)" } else { "" };
+    if bound && ctx.catalog.is_cash(tid) {
+        return Ok(Err("cash"));
+    }
     if let Some(&sid) = st.by_cid.get(&cid) {
         let stack = ctx.catalog.get(tid).map(|d| d.stack).unwrap_or(1);
         let p = st.players.get_mut(&sid).unwrap();
         // Objet Cash (familier, objet de la boutique) : dans l'inventaire Cash.
-        let (added, status) = if ctx.catalog.is_cash(tid) {
+        let (added, status) = if bound {
+            (p.inventory.add_bound(&ctx.db, tid, count).await?.map(|i| (i, true)), item_status::INVENTORY)
+        } else if ctx.catalog.is_cash(tid) {
             (p.inventory.add_cash(&ctx.db, tid, count, stack).await?, item_status::CASH_INVENTORY)
         } else {
             (p.inventory.add(&ctx.db, tid, count, stack, None).await?, item_status::INVENTORY)
@@ -1225,7 +1230,8 @@ pub async fn create_item(ctx: &WorldCtx, st: &mut WorldState, name: &str, tid: u
         return Ok(Ok((item_name, ch_name)));
     }
     let mut inv = Inventory::load(&ctx.db, cid).await?;
-    if inv.add(&ctx.db, tid, count, 1, None).await?.is_none() {
+    let added = if bound { inv.add_bound(&ctx.db, tid, count).await?.is_some() } else { inv.add(&ctx.db, tid, count, 1, None).await?.is_some() };
+    if !added {
         return Ok(Err("full"));
     }
     info!("[mj] {count} × objet {tid} ({item_name}) donné à {ch_name}{note}");

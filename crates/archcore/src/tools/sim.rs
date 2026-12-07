@@ -2381,6 +2381,18 @@ async fn private_trade(ua: &str, pa: &str, ca: &str, ub: &str, pb: &str, cb: &st
     b.world.expect_where(is_t(6), 3000, "début chez B").await?;
     println!("  ✓ échange ouvert (op 3 : demandeur au champ 2)");
 
+    step("objet lié par un MJ (/create … 1) : proposition refusée");
+    const SWORD: i64 = 11;
+    tokio::time::sleep(Duration::from_millis(150)).await;
+    a.world.send(ch, say(a.cid, &format!("/create \"{ca}\" {SWORD} 1 1"))).await?;
+    let sword = a.world.expect_where(|q| q.is(it, Some(0)) && q.int(3) == Some(SWORD), 3000, "épée liée créée").await?.int(2).unwrap_or(0);
+    a.world.send(tr, t(9).with(1, acid).with(3, sword).with(7, cell([0, 0, 0])).with(8, 0)).await?;
+    let why = a.world.expect_where(|q| q.is(ch, None) && q.fields().text(6).is_some_and(|s| s.contains("lié à votre personnage")), 3000, "refus de l'objet lié").await?;
+    anyhow::ensure!(b.world.expect_where(|q| q.is(it, Some(0)) && q.int(2) == Some(sword), 800, "").await.is_err(), "épée liée vue par B");
+    a.world.send(it, Fields::new(it).with(0, 21).with(2, sword).with(4, acid)).await?;
+    a.world.expect_where(|q| q.is(it, Some(1)) && q.int(2) == Some(sword), 3000, "épée liée détruite").await?;
+    println!("  ✓ « {} », rien chez B ; épée détruite", why.fields().text(6).unwrap_or_default());
+
     step("A propose une pile (case visée 0,1,2) et 500 pièces, B 100 pièces");
     // Grille Ex (genre 2) : seul un Marvel Scroll of Release de l'inventaire Cash y va.
     a.world.send(tr, t(9).with(1, acid).with(3, iid).with(7, cell([0, 0, 0])).with(8, 2)).await?;

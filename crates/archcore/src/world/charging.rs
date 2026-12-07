@@ -180,7 +180,7 @@ async fn deposit(ctx: &WorldCtx, st: &mut WorldState, sid: u32, iid: u32, target
     // Sur une pile du même objet : les réunir.
     if let Target::Cell(g) = target {
         if let Some(t) = p.inventory.charging.values().find(|i| i.grid == g).cloned() {
-            if matches!(from, From::Worn(_)) || t.tid != item.tid || t.count + item.count > max_stack(ctx, item.tid) {
+            if matches!(from, From::Worn(_)) || t.tid != item.tid || !super::items::same_binding(t.iid, item.iid) || t.count + item.count > max_stack(ctx, item.tid) {
                 refuse(st, sid, iid, "");
                 return Ok(());
             }
@@ -246,7 +246,7 @@ async fn move_in_bag(ctx: &WorldCtx, st: &mut WorldState, sid: u32, iid: u32, ta
     let item = p.inventory.charging[&iid].clone();
     if let Target::Cell(g) = target {
         if let Some(t) = p.inventory.charging.values().find(|i| i.grid == g && i.iid != iid).cloned() {
-            if t.tid != item.tid || t.count + item.count > max_stack(ctx, item.tid) {
+            if t.tid != item.tid || !super::items::same_binding(t.iid, item.iid) || t.count + item.count > max_stack(ctx, item.tid) {
                 resync(st, sid, iid);
                 return Ok(());
             }
@@ -283,7 +283,7 @@ async fn withdraw(ctx: &WorldCtx, st: &mut WorldState, sid: u32, iid: u32, wante
     let cid = p.ch.id;
     let item = p.inventory.charging[&iid].clone();
     if let Some(t) = wanted.and_then(|g| p.inventory.at(g)).cloned() {
-        if t.tid != item.tid || t.count + item.count > max_stack(ctx, item.tid) {
+        if t.tid != item.tid || !super::items::same_binding(t.iid, item.iid) || t.count + item.count > max_stack(ctx, item.tid) {
             resync(st, sid, iid);
             return Ok(());
         }
@@ -327,7 +327,7 @@ async fn to_bank(ctx: &WorldCtx, st: &mut WorldState, sid: u32, iid: u32, wanted
     let cid = p.ch.id;
     let item = p.inventory.charging[&iid].clone();
     if let Some(t) = wanted.and_then(|g| p.bank.at(g)).cloned() {
-        if t.tid != item.tid || t.count + item.count > max_stack(ctx, item.tid) {
+        if t.tid != item.tid || !super::items::same_binding(t.iid, item.iid) || t.count + item.count > max_stack(ctx, item.tid) {
             resync(st, sid, iid);
             return Ok(());
         }
@@ -384,6 +384,7 @@ pub async fn split(ctx: &WorldCtx, st: &mut WorldState, sid: u32, iid: u32, n: i
             (super::items::INSERT_ITEM, (cid, item.tid, stored_status::CHARGING_INVENTORY, grid[0], grid[1], grid[2], n).into()),
         ])
         .await? as u32;
+    super::items::inherit_binding(&ctx.db, iid, new_iid).await?;
     let part = InventoryItem { iid: new_iid, tid: item.tid, count: n, grid, conv: Default::default(), options: Vec::new(), durability: super::items::DURABILITY_FULL };
     p.inventory.charging.insert(new_iid, part.clone());
     let origin = p.inventory.charging.get_mut(&iid).unwrap();

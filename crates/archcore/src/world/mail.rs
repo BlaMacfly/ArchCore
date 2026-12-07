@@ -235,6 +235,11 @@ async fn write(ctx: &WorldCtx, st: &mut WorldState, sid: u32, mini_bytes: &[u8],
             refused(st, code);
             return Ok(());
         }
+        // Objet lié par un MJ (/create … 1) : refusé comme un objet lié.
+        if super::items::iid_bound(iid) {
+            refused(st, mail_result::BOUND_ITEM);
+            return Ok(());
+        }
         // Objet verrouillé (item_lock.rs) : refusé comme un objet hors de l'inventaire.
         if me.inventory.locked.contains(&iid) {
             refused(st, mail_result::NOT_IN_INVENTORY);

@@ -183,7 +183,8 @@ reconnexion, le nouveau nom (refus 53 hors guilde, 51 nom à espace, 54 même no
 op 0 et op 8 sous le nouveau nom, puis retour), enfin la dissolution (mauvais mot de passe refusé). `sim charging` (GmTest) vérifie l'inventaire étendu : dépôt refusé sans sac, petit sac (ligne 4 refusée, [0, 3, 3]
 admise, statut 8 en base), grand sac ([2, 7, 3]), retrait vers l'inventaire. `sim itemlock` (GmTest) verrouille une
 épée (op 36 à 0x2000, `locked` = 1 en base), vérifie que sa destruction est refusée, y compris après une nouvelle
-entrée en jeu, puis la déverrouille et la détruit. `sim refusal` (GmTest, SimA) coche chez GmTest les refus
+entrée en jeu, puis la déverrouille et la détruit ; une épée liée par `/create … 1` arrive aux drapeaux 0x9 (op 0,
+`bound` = 1 en base), relus à l'entrée (op 2), et `sim trade` vérifie qu'elle ne se propose pas. `sim refusal` (GmTest, SimA) coche chez GmTest les refus
 d'échange et de groupe (op 0x11) : SimA reçoit l'op 14 à son invitation et l'op 25 à sa demande d'échange, GmTest
 ne reçoit rien. `sim gm` (compte MJ `gmtest`) vérifie `/speed` (course ×5
 dans les facteurs reçus, refus au-delà de 10, retour à ×1) et `/additem` (potions ajoutées, TID inconnu

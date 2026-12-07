@@ -244,7 +244,7 @@ async fn deposit(ctx: &WorldCtx, st: &mut WorldState, sid: u32, iid: u32, wanted
     let cid = p.ch.id;
     // Sur une pile du même objet : les réunir.
     if let Some(target) = wanted.and_then(|g| p.bank.at(g)).cloned() {
-        if target.tid != item.tid || target.count + item.count > max_stack(ctx, item.tid) {
+        if target.tid != item.tid || !super::items::same_binding(target.iid, item.iid) || target.count + item.count > max_stack(ctx, item.tid) {
             resync(st, sid, iid);
             return Ok(());
         }
@@ -302,7 +302,7 @@ async fn withdraw(ctx: &WorldCtx, st: &mut WorldState, sid: u32, iid: u32, wante
     let Some(item) = p.bank.items.get(&iid).cloned() else { return Ok(()) };
     let (cid, character_id) = (p.ch.id, p.ch.id);
     if let Some(target) = wanted.and_then(|g| p.inventory.at(g)).cloned() {
-        if target.tid != item.tid || target.count + item.count > max_stack(ctx, item.tid) {
+        if target.tid != item.tid || !super::items::same_binding(target.iid, item.iid) || target.count + item.count > max_stack(ctx, item.tid) {
             resync(st, sid, iid);
             return Ok(());
         }

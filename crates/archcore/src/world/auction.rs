@@ -349,7 +349,7 @@ async fn sell(ctx: &WorldCtx, st: &mut WorldState, sid: u32, sub: &[u8]) -> anyh
         refused(st, auction_result::FAILED, "Un objet d'événement ne peut pas être mis en vente.");
         return Ok(());
     }
-    if data.bound_type == 1 {
+    if data.bound_type == 1 || super::items::iid_bound(iid) {
         refused(st, auction_result::FAILED, "Un objet lié ne peut pas être mis en vente.");
         return Ok(());
     }

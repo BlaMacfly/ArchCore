@@ -129,7 +129,11 @@ Current limits:
 - Experience, gold and loot rates apply; unique loot, charisma, prestige and the chat bonus are kept
   but have no effect, the matching systems being absent.
 - Chat mutes are kept in memory and are lost on restart.
-- With `/create`, the last number ("untradable") is not stored yet.
+- With `/create`, the last number at 1 binds the item to its character (7 December 2026, `character_items.bound`
+  column): it lands in a slot of its own, never on a stack, with the original binding flags (`Item_Bound_On_Owner`
+  tooltip); it cannot be traded (Marvel scroll included), mailed, auctioned or put in the guild warehouse, but it can
+  be sold to a merchant, stored in the bank and destroyed. A bound stack only merges with a bound stack and its parts
+  stay bound. ArchCore rules; refused for a Cash item.
 - To check with the real client: the `/kill` death animation. After `/move`, the GM is put at ground
   height (`map_height`); outside the height map, they keep their altitude.
 - The client itself sends `/move` when a waypoint number is typed in the chat.

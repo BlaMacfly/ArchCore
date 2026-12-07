@@ -264,6 +264,9 @@ async fn item_in(ctx: &WorldCtx, st: &mut WorldState, sid: u32, cid: u32, gid: u
     if super::super::trade::is_offered(st, sid, iid) {
         return Ok(());
     }
+    if super::super::item_lock::refuse_bound(st, sid, iid, "dépôt dans l'entrepôt de guilde") {
+        return Ok(());
+    }
     let Some(item) = st.players[&sid].inventory.get(iid).cloned() else { return Ok(()) };
     let w = &st.guilds.by_id[&gid].warehouse;
     let Some(grid) = Some(wanted).filter(|g| w.is_free(*g)).or_else(|| w.free_slot()) else {
