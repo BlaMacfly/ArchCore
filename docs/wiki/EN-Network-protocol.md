@@ -1803,7 +1803,8 @@ under an animal form. Then the target is immune for 30 s (SKILL_SPEC `downtime_d
 **Dragon Scion evolution**: Slayer, Orbiter and Summoner of Evolution (1189, 1192, 1195, `transform_target` 5), cast
 on oneself (AGPMSKILL op 7, action 1). When the cast ends: form's factors (op 1), **AGPMSKILL op 4** (effect without
 duration of the skill, to the caster: the client looks it up to cancel), then **op 26** (1722, 1723, 1732) to the
-player and those who see them; from another form, op 5 and **op 27** (1724) first. Casting the active form again:
+player and those who see them; from another form, op 5 and **op 27** (1724) first. Casting the active form again, or
+evolving in combat (10 s after a hit: Archonia ignores op 26 for a character in combat mode, `AgpdCharacter+0xb38`):
 system message. **Cancellation**: AGPMSKILL op 7, id of the evolution skill, SKILL_ACTION mini of **type 4** → op 5,
 Scion's factors, op 27 (1724). A type 4 action on another skill only stops an approach in progress. View and world
 entry: op 0 with the form's TID and bit 2; on entry, the skill's op 4 follows the skills. Under a form, a skill only

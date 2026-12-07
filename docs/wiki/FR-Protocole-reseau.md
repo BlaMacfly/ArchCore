@@ -1877,7 +1877,8 @@ immunisée 30 s (`downtime_duration` de SKILL_SPEC, sens déduit ; `Skill.Downti
 lancées sur soi (AGPMSKILL op 7, action 1). Au bout de l'incantation : facteurs de la forme (op 1), **AGPMSKILL op 4**
 (effet sans durée de la compétence, au lanceur : le client le cherche pour l'annulation), puis **op 26** (1722, 1723,
 1732) au joueur et à ceux qui le voient ; depuis une autre forme, op 5 et **op 27** (1724) d'abord. Relancer la forme
-active : message système. **Annulation** : AGPMSKILL op 7, identifiant de la compétence d'évolution, mini
+active, ou évoluer en combat (10 s après un coup : Archonia ignore l'op 26 d'un personnage en mode combat,
+`AgpdCharacter+0xb38`) : message système. **Annulation** : AGPMSKILL op 7, identifiant de la compétence d'évolution, mini
 SKILL_ACTION de **type 4** → op 5, facteurs du Scion, op 27 (1724). Une action de type 4 sur une autre compétence arrête
 seulement une approche en cours. Vue et entrée en jeu : op 0 avec le TID de la forme et le bit 2 ; à l'entrée, l'op 4
 de la compétence suit les compétences. Sous une forme, une compétence ne sert que si ses colonnes `require_class_*`

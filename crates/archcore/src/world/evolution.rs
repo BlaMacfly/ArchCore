@@ -7,7 +7,9 @@
 //!     l'annulation), puis AGPMCHARACTER op 26 (champ 1 CID, champ 2 TID de la forme : `creature_tid` du niveau, 1722
 //!     Slayer, 1723 Orbiter, 1732 Summoner) au joueur et à ceux qui le voient.
 //!     Depuis une autre forme : op 27 (TID d'origine) puis op 26 — le client ignore un op 26 sur un personnage évolué.
-//!     Relancer la forme active est refusé ; sous métamorphose aussi.
+//!     Relancer la forme active est refusé ; sous métamorphose aussi ; en combat aussi (10 s après un coup) : Archonia
+//!     ignore l'op 26 d'un personnage en mode combat (`AgpdCharacter+0xb38`, répartiteur `FUN_140173f10`), la forme
+//!     ne changerait pas à l'écran.
 //!   Annulation : icône « Cancel Metamorphosis » → AGPMSKILL op 7, action de type 4, identifiant de la compétence
 //!     d'évolution → op 5 (effet retiré) au lanceur, op 27 (champ 2 = TID d'origine, 1724) à tous.
 //!   Vue : AGPMCHARACTER op 0 avec le TID de la forme et le bit 2 (0x04) du champ 18.
@@ -86,6 +88,9 @@ pub fn check(ctx: &WorldCtx, st: &WorldState, sid: u32, lv: &SkillLevel) -> Resu
     }
     if p.form.morph.is_some() {
         return Err("impossible sous métamorphose");
+    }
+    if std::time::Instant::now() < p.timers.combat_until {
+        return Err("impossible en combat");
     }
     let tid = form_of(ctx, lv).ok_or("forme inconnue")?;
     if p.form.evolved.is_some_and(|e| e.tid == tid) {
