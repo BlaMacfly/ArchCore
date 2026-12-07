@@ -239,8 +239,9 @@
   op 8 → op 9, once, gold of the learnt levels refunded, "skill init" string saved in `characters.skill_init`, field
   19 and op 23); ArchLord and production skills and the normal attack are kept. Experience loss on town resurrection
   can be set (`Death.ExpPenaltyPercent`, `Death.ExpPenaltyRoguePercent`), off by default as in Archonia, never a lost
-  level. Validated with the simulator on 1 November 2026 (`consumables` scenario), to be confirmed in game; left:
-  the lifetime of timed items (not counted down) and item effects lost on death and on logout.
+  level. Validated with the simulator on 1 November 2026 (`consumables` scenario), to be confirmed in game. Timed
+  items counted down (`lifetime.rs`); Cash items in use resumed on entering the world and on resurrection (7 December
+  2026, `character_items.in_use` column, `consumables` and `lifetime` scenarios).
 - Small episode 8 systems: party recall (Summoning Orb, Bead of Summoning, usage 15: AGPMITEM op 4 to the caster,
   management op 15 to the members, op 16 accepts and teleports next to the caster, op 17 declines; refused when dead,
   in a siege, in a Shrine during a battle, in the Battle Square, in a region without bit 0x100 and in combat, `Recall.*`
@@ -389,7 +390,7 @@
    combat (no visible effect in either client). Simulator: `sim scroll`. Chat item links done in ArchRust on 19 November 2026 (Ctrl + click,
    Archonia's `<ITEM::IID::name>` tag). Another player's item upgrade, sockets and stones:
    AGPMITEMCONVERT op 0 after op 32 (22 November 2026). Remaining: Archonia ops the server ignores (AgpmItem
-   34 to 51: lock, bag sorting, transmogrification, option rerolls; AgpmCharacter 1 and 38), types Webzen's client
+   34 to 51 except the lock, op 36 done: bag sorting, transmogrification, option rerolls; AgpmCharacter 1 and 38), types Webzen's client
    already sends and ArchCore refuses on receipt (AgcmRecruit 0x0A, AgpmCashMall 0x2E, AgpmCasper 0x19, AgpmScript
    0x45, AgpmAdmin 0x12; see [[Network protocol|EN-Network-protocol]]).
 
@@ -407,7 +408,7 @@
    [[Network protocol|EN-Network-protocol]], "Webzen's client and Archonia"). No misread field; fixed: alliance
    and hostility refused by option 0x40 → code 94 (instead of 0x3c and 0x4b), leaving and kicking from a guild
    refused in a siege zone at war (code 97 of Webzen's client); `guildrelation` and `siege` scenarios extended.
-   Left: AgpmItem op 31 (item on a target) and guild renaming (codes 51 to 54), not done.
+   AgpmItem op 31 (item on a target) and guild renaming (codes 51 to 54) done since.
 
 000. World object quests (8 November 2026): traced in Archonia and in Webzen's client (event 27 of an `obj*.ini`
    object, type 1 EVENT_BASE, object radius + 50 in field 3 of AGPMEVENTQUEST, `QuestAccept_UI` window, minimap

@@ -439,7 +439,20 @@ pub async fn save(ctx: &WorldCtx, st: &mut WorldState, sid: u32) -> anyhow::Resu
     Ok(())
 }
 
-/// Sauvegarde périodique des joueurs qui ont bougé ou dont les PV, PM, l'état ou le rattachement ont changé.
+/// Enregistre les objets en cours d'utilisation du joueur s'ils ont changé (`consumables::in_use_to_save`).
+pub async fn save_in_use(ctx: &WorldCtx, st: &mut WorldState, sid: u32) -> anyhow::Result<()> {
+    let Some(p) = st.players.get_mut(&sid) else { return Ok(()) };
+    let now = super::consumables::in_use_to_save(p);
+    if now == p.inventory.saved_in_use {
+        return Ok(());
+    }
+    super::items::Inventory::save_in_use(&ctx.db, p.ch.id, &now).await?;
+    p.inventory.saved_in_use = now;
+    Ok(())
+}
+
+/// Sauvegarde périodique des joueurs qui ont bougé ou dont les PV, PM, l'état ou le rattachement ont changé, et de
+/// leurs objets en cours d'utilisation.
 pub fn spawn_autosave(world: Arc<super::World>) {
     tokio::spawn(async move {
         let mut tick = tokio::time::interval(SAVE_INTERVAL);
@@ -452,6 +465,11 @@ pub fn spawn_autosave(world: Arc<super::World>) {
                 if p.in_game && (p.dirty || points_key(p) != p.saved_points) {
                     if let Err(e) = save(&world.ctx, &mut st, sid).await {
                         warn!("[world] sauvegarde des positions : {e:#}");
+                    }
+                }
+                if st.players[&sid].in_game {
+                    if let Err(e) = save_in_use(&world.ctx, &mut st, sid).await {
+                        warn!("[world] sauvegarde des objets en cours d'utilisation : {e:#}");
                     }
                 }
             }

@@ -41,6 +41,7 @@ cleans up what it creates, but a failure leaves its state behind):
 | `Rules.EntryInvincibleSeconds = 0` | all those hit right after entering the game (combat, potions, pk, counter-attack…) |
 | `Siege.CarveSeconds = 5`, `Siege.MinGuildMembers = 1`, `Siege.MinGuildAgeDays = 0`, `ARCHCORE_SIEGE_ENABLED=0` | `siege`, `archlord` |
 | `Item.TransformMaxDurationMs = 8000` (server and simulator) | `morph` |
+| `World.ExitOnRestart = 1` | `shutdown` (the server stops: start it again afterwards) |
 | `ARCHCORE_GUILD_DESTROY_DELAY_HOURS=0`, `ARCHCORE_GUILD_BATTLE_READY_SECONDS=10` | guilds, guild battles (`guilddestroy` wants the default delay instead) |
 | Shrine 1 with 5 s carving and 10 s occupation (`shrine` table of the test world database) | `shrine` |
 | `ARCHCORE_SIM_CREATE_TID=1724` when SimScion is first created | `evolution` |

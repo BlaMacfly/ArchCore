@@ -45,7 +45,7 @@
 //!             rien : le bouton « Reset Selected » de la fenêtre des compétences envoie l'op 13.
 //!   Objets allumés de l'inventaire Cash sans compétence (Fortune Manual 25, Talisman of Protection 19) : l'op 3 les
 //!             allume (un seul par usage) ou les éteint, l'op 23 les éteint ; AGPMITEM op 26 (mini Cash « en cours
-//!             d'utilisation »), état non enregistré. Le Fortune Manual sert aux conversions (`convert.rs`). Le talisman
+//!             d'utilisation »), état enregistré et repris (plus bas). Le Fortune Manual sert aux conversions (`convert.rs`). Le talisman
 //!             reste sans effet : ArchCore ne fait rien perdre à la mort, comme les données d'origine (pvpitemdroptable.txt
 //!             à 0 partout, réglage « bPCDropItemOnDeath » à 0, texte « Holding items will not be dropped even in case of
 //!             PK death » à l'entrée des zones de combat) ; les messages PvP 8 et 23 ne partent donc jamais.
@@ -61,8 +61,13 @@
 //!             aussi) ; `/go` aussi depuis ou vers une région « DisableGo » (`regions.rs`). `/nick texte` (Signature of Glory) : signature de 16 octets au plus (AGPMCHARACTER champ 27,
 //!             `characters.signature`), envoyée au joueur et à ceux qui le voient (op 1), puis avec le personnage ;
 //!             `/nick` seul l'efface. Un exemplaire consommé, op 4 et « Objet … utilisé » (texte `JumpItemUsed`).
-//! Choix d'ArchCore (règles du serveur d'origine inconnues) : l'or rendu, les compétences gardées, l'unité des bonus,
-//! les effets d'objet perdus à la mort et à la déconnexion comme les autres effets. Objet Cash à durée (« RemainTime » /
+//! Choix d'ArchCore (règles du serveur d'origine inconnues) : l'or rendu, les compétences gardées, l'unité des bonus ;
+//! la reprise des objets Cash en cours d'utilisation : enregistrés (`character_items.in_use`, avec les objets allumés
+//! et le costume porté) quand le personnage quitte le monde et par la sauvegarde périodique, rallumés à l'entrée (mini
+//! Cash à 1 dans l'inventaire), costume remis et effets reposés sans recharge ni op 4 ; à la résurrection, les effets de
+//! ces objets reviennent aussi (un objet à durée donne ce qui lui reste). Les familiers n'en sont pas : ils ne
+//! reviennent pas d'eux-mêmes. Les effets des autres objets se perdent à la mort et à la déconnexion comme les autres
+//! effets. Objet Cash à durée (« RemainTime » /
 //! « ExpireTime » avec « CashItemUseType » 2) : sa vie commence à la première utilisation, il n'est pas consommé à
 //! l'usage, l'effet dure ce qui lui reste ; décompte et fin dans `lifetime.rs`.
 
@@ -72,7 +77,7 @@ use super::{send_system, Player, WorldCtx, WorldState};
 use crate::{debug, info};
 use archcore_net::schema;
 use archcore_net::{build_packet, Fields};
-use std::collections::HashMap;
+use std::collections::{BTreeSet, HashMap};
 use std::time::{Duration, Instant};
 
 /// Types d'usage (« Type » d'un objet d'« ItemType » 1) traités ici.
@@ -375,15 +380,7 @@ pub async fn use_skill_item(ctx: &WorldCtx, st: &mut WorldState, sid: u32, item:
         return Ok(());
     }
     // Niveaux des compétences, et familles des effets déjà portés.
-    let levels: Vec<(&skills::SkillTemplate, skills::SkillLevel, u32)> = u
-        .skills
-        .iter()
-        .filter_map(|(tid, level)| {
-            let t = ctx.skills.get(*tid)?;
-            let n = if t.level(*level).is_some() { *level } else { 1 };
-            Some((t, t.level(n)?.clone(), n))
-        })
-        .collect();
+    let levels = item_levels(ctx, u);
     if levels.is_empty() {
         debug!("[objet] {name} utilise {label} : compétence inconnue");
         return Ok(());
@@ -413,17 +410,12 @@ pub async fn use_skill_item(ctx: &WorldCtx, st: &mut WorldState, sid: u32, item:
     let mut recast = 0u64;
     let mut posed = Vec::new();
     for (t, lv, n) in levels {
-        st.next_skill_id += 1;
-        let owned = Owned { id: st.next_skill_id, tid: t.tid, level: n, ready_at: None, exp: 0 };
-        let life = timed.filter(|ms| *ms > 0 && lv.duration_ms == 0 && u.effect_ms == 0);
-        let lasting = skills::SkillLevel { duration_ms: life.unwrap_or_else(|| effect_duration_ms(lv.duration_ms, u)), ..lv.clone() };
-        let e = skills::new_effect(&owned, &lasting, caster_tid, lv.status, None, now);
         if !lv.heal.is_empty() {
             if let Some(p) = st.players.get_mut(&sid) {
                 super::effects::heal(&mut p.factors, &lv.heal);
             }
         }
-        skills::add_player_effect(ctx, st, sid, e);
+        pose_item_effect(ctx, st, sid, (t, &lv, n), u, timed, caster_tid, now);
         recast = recast.max(lv.recast_ms);
         let p = st.players.get_mut(&sid).unwrap();
         if lv.recast_ms > 0 {
@@ -444,6 +436,173 @@ pub async fn use_skill_item(ctx: &WorldCtx, st: &mut WorldState, sid: u32, item:
     p.send_raw(super::recovery::used_packet(item.tid, cid, Duration::from_millis(u.reuse_ms.max(recast))));
     info!("[objet] {name} utilise {label} : compétence(s) {posed:?}{}", if replaced.is_empty() { String::new() } else { format!(", remplace {replaced:?}") });
     Ok(())
+}
+
+/// Compétences d'un objet, avec leur niveau (le niveau 1 si celui de l'objet manque).
+fn item_levels<'a>(ctx: &'a WorldCtx, u: &ItemUse) -> Vec<(&'a skills::SkillTemplate, skills::SkillLevel, u32)> {
+    u.skills
+        .iter()
+        .filter_map(|(tid, level)| {
+            let t = ctx.skills.get(*tid)?;
+            let n = if t.level(*level).is_some() { *level } else { 1 };
+            Some((t, t.level(n)?.clone(), n))
+        })
+        .collect()
+}
+
+/// Effet d'une compétence d'objet posé sur le joueur : il dure ce qui reste à un objet à durée (`timed`, ms) si ni le
+/// niveau ni l'objet n'en donnent, sinon `effect_duration_ms`.
+#[allow(clippy::too_many_arguments)]
+fn pose_item_effect(ctx: &WorldCtx, st: &mut WorldState, sid: u32, (t, lv, n): (&skills::SkillTemplate, &skills::SkillLevel, u32), u: &ItemUse, timed: Option<u64>, caster_tid: u32, now: Instant) {
+    st.next_skill_id += 1;
+    let owned = Owned { id: st.next_skill_id, tid: t.tid, level: n, ready_at: None, exp: 0 };
+    let life = timed.filter(|ms| *ms > 0 && lv.duration_ms == 0 && u.effect_ms == 0);
+    let lasting = skills::SkillLevel { duration_ms: life.unwrap_or_else(|| effect_duration_ms(lv.duration_ms, u)), ..lv.clone() };
+    let e = skills::new_effect(&owned, &lasting, caster_tid, lv.status, None, now);
+    skills::add_player_effect(ctx, st, sid, e);
+}
+
+// ---------------------------------------------------------------------------------------------
+// Objets en cours d'utilisation : enregistrés, repris à l'entrée en jeu et à la résurrection
+// ---------------------------------------------------------------------------------------------
+
+/// Sorte d'objet Cash qui reste en cours d'utilisation d'une session à l'autre et après la mort.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Resumable {
+    /// Objet allumé sans compétence (Fortune Manual, Talisman of Protection, sac d'inventaire) : rallumé.
+    Lit,
+    /// Costume : pièces remises, et effets de sa compétence.
+    Avatar,
+    /// Objet à compétence à durée ou « CanStopUsingItem » : effets reposés.
+    Skill,
+}
+
+/// L'objet `tid` a une durée de vie (lifetime.rs), règle active.
+fn timed_item(ctx: &WorldCtx, tid: u32) -> bool {
+    ctx.catalog.lifespans.contains_key(&tid) && crate::config::rules().item_lifetime
+}
+
+/// Sorte de reprise de l'objet `tid` ; `None` pour un familier (il ne revient pas de lui-même) ou un objet consommé.
+pub fn resumable(ctx: &WorldCtx, tid: u32) -> Option<Resumable> {
+    let d = ctx.catalog.get(tid)?;
+    if lit_usage(d.usable_type) {
+        return Some(Resumable::Lit);
+    }
+    if ctx.catalog.avatars.contains_key(&tid) {
+        return Some(Resumable::Avatar);
+    }
+    if ctx.catalog.use_skill.get(&tid).is_some_and(|u| super::summons::is_summons_skill(ctx, u.skill_tid)) {
+        return None;
+    }
+    let u = ctx.catalog.uses.get(&tid).filter(|u| !u.skills.is_empty() && d.potion.is_none())?;
+    (u.can_stop || timed_item(ctx, tid)).then_some(Resumable::Skill)
+}
+
+/// Objets à enregistrer en cours d'utilisation : ceux de l'inventaire Cash en cours d'utilisation, allumés, ou le
+/// costume porté.
+pub fn in_use_to_save(p: &Player) -> BTreeSet<u32> {
+    p.inventory.in_use.iter().chain(p.uses.lit.keys()).chain(p.inventory.avatar_item.iter()).copied().filter(|iid| p.inventory.cash.contains_key(iid)).collect()
+}
+
+/// Chargement du personnage : les objets enregistrés en cours d'utilisation (`inv.resume`) qui le restent passent en
+/// cours d'utilisation avant l'envoi de l'inventaire (mini Cash à 1) : objets allumés, objets à durée. Costumes et objets
+/// à compétence restent dans `resume` pour `resume_at_entry` ; les autres (familiers) sont oubliés.
+pub fn restore_in_use(ctx: &WorldCtx, inv: &mut super::items::Inventory) {
+    for iid in std::mem::take(&mut inv.resume) {
+        let Some(tid) = inv.cash.get(&iid).map(|i| i.tid) else { continue };
+        match resumable(ctx, tid) {
+            Some(Resumable::Lit) => {
+                inv.in_use.insert(iid);
+            }
+            Some(_) => {
+                if timed_item(ctx, tid) {
+                    inv.in_use.insert(iid);
+                }
+                inv.resume.insert(iid);
+            }
+            None => {}
+        }
+    }
+}
+
+/// Entrée en jeu, l'inventaire connu du client : costume remis, effets des objets repris reposés (sans recharge ni
+/// op 4), inventaire étendu envoyé si un sac est allumé.
+pub fn resume_at_entry(ctx: &WorldCtx, st: &mut WorldState, sid: u32, now: Instant) {
+    let Some(p) = st.players.get_mut(&sid) else { return };
+    let resume = std::mem::take(&mut p.inventory.resume);
+    let name = p.ch.name.clone();
+    for iid in &resume {
+        let Some(p) = st.players.get_mut(&sid) else { return };
+        let Some(tid) = p.inventory.cash.get(iid).map(|i| i.tid) else { continue };
+        if ctx.catalog.uses.get(&tid).is_some_and(|u| u.can_stop && !u.skills.is_empty()) {
+            p.uses.lit.entry(*iid).or_default();
+        }
+        if resumable(ctx, tid) == Some(Resumable::Avatar) {
+            super::avatar::resume(ctx, st, sid, *iid);
+        }
+        resume_effects(ctx, st, sid, *iid, now);
+    }
+    super::charging::on_toggled(ctx, st, sid);
+    if !resume.is_empty() {
+        info!("[objet] {name} reprend {} objet(s) en cours d'utilisation", resume.len());
+    }
+}
+
+/// Résurrection : effets des objets en cours d'utilisation, allumés ou du costume porté reposés.
+pub fn resume_all(ctx: &WorldCtx, st: &mut WorldState, sid: u32, now: Instant) {
+    let Some(p) = st.players.get(&sid) else { return };
+    let iids = in_use_to_save(p);
+    let posed: usize = iids.into_iter().map(|iid| resume_effects(ctx, st, sid, iid, now)).sum();
+    if posed > 0 {
+        info!("[objet] {} : {posed} effet(s) d'objet repris à la résurrection", st.players[&sid].ch.name);
+    }
+}
+
+/// Effets de l'objet `iid` (en cours d'utilisation s'il est à durée, allumé sinon) reposés sur un joueur vivant, sans
+/// recharge ni op 4 : un effet déjà porté reste, un effet plus fort de la même famille l'emporte ; un objet à durée
+/// donne ce qui lui reste. Rend le nombre d'effets posés.
+pub fn resume_effects(ctx: &WorldCtx, st: &mut WorldState, sid: u32, iid: u32, now: Instant) -> usize {
+    let Some(p) = st.players.get(&sid).filter(|p| !p.dead) else { return 0 };
+    let Some(tid) = p.inventory.cash.get(&iid).map(|i| i.tid) else { return 0 };
+    let Some(u) = ctx.catalog.uses.get(&tid).filter(|u| !u.skills.is_empty()) else { return 0 };
+    let timed = match ctx.catalog.lifespans.get(&tid).filter(|_| crate::config::rules().item_lifetime) {
+        Some(span) if p.inventory.in_use.contains(&iid) => match p.inventory.life.get(&iid).map_or(0, |l| l.left_ms(*span, super::lifetime::unix_now())) {
+            0 => return 0,
+            left => Some(left),
+        },
+        _ => None,
+    };
+    if timed.is_none() && !p.uses.lit.contains_key(&iid) {
+        return 0;
+    }
+    let (cid, caster_tid) = (p.ch.id, p.ch.template_id);
+    let held: Vec<u32> = p.skills.effects.iter().filter(|e| e.ends_at.is_some()).map(|e| e.tid).collect();
+    let mut tids = Vec::new();
+    let mut posed = 0;
+    for (t, lv, n) in item_levels(ctx, u) {
+        tids.push(t.tid);
+        if held.contains(&t.tid) {
+            continue;
+        }
+        let Some(p) = st.players.get_mut(&sid) else { return posed };
+        let worn: Vec<(u32, (i32, i32))> = p.skills.effects.iter().filter(|e| e.ends_at.is_some()).filter_map(|e| Some((e.tid, ctx.skills.get(e.tid)?.level(e.level)?.classify))).collect();
+        let Ok(replaced) = family_clash(&worn, t.tid, lv.classify) else { continue };
+        let gone: Vec<super::effects::Effect> = p.skills.effects.iter().filter(|e| e.ends_at.is_some() && replaced.contains(&e.tid)).cloned().collect();
+        p.skills.effects.retain(|e| !(e.ends_at.is_some() && replaced.contains(&e.tid)));
+        for e in &gone {
+            super::combat::send_around(st, sid, &super::effects::remove_packet(cid, e));
+        }
+        pose_item_effect(ctx, st, sid, (t, &lv, n), u, timed, caster_tid, now);
+        posed += 1;
+    }
+    let Some(p) = st.players.get_mut(&sid) else { return posed };
+    if let Some(lit) = p.uses.lit.get_mut(&iid) {
+        *lit = tids;
+    }
+    if posed > 0 {
+        skills::sync_player_status(st, sid, now);
+    }
+    posed
 }
 
 // ---------------------------------------------------------------------------------------------

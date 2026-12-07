@@ -245,8 +245,9 @@
   « skill init » en base, `characters.skill_init`, champ 19 et op 23) ; compétences d'ArchLord, de production et
   attaque normale gardées. Perte d'expérience au village réglable (`Death.ExpPenaltyPercent`,
   `Death.ExpPenaltyRoguePercent`), désactivée par défaut comme dans Archonia, jamais de niveau perdu. Validé au
-  simulateur le 1er novembre 2026 (scénario `consumables`), à confirmer en jeu ; reste le temps de vie des objets à
-  durée (non décompté) et les effets d'objet perdus à la mort et à la déconnexion.
+  simulateur le 1er novembre 2026 (scénario `consumables`), à confirmer en jeu. Objets à durée décomptés
+  (`lifetime.rs`) ; objets Cash en cours d'utilisation repris à l'entrée en jeu et à la résurrection (7 décembre 2026,
+  colonne `character_items.in_use`, scénarios `consumables` et `lifetime`).
 - Petits systèmes de l'épisode 8 : rappel de groupe (Summoning Orb, Bead of Summoning, usage 15 : AGPMITEM op 4 au
   lanceur, gestion op 15 aux membres, op 16 accepte et téléporte près du lanceur, op 17 refuse ; refus au mort, en
   siège, dans un Shrine en combat, dans la Battle Square, dans une région sans le bit 0x100 et en combat, réglages
@@ -408,7 +409,7 @@
    oublié, op 10) ; **op 7** au retour refusé en combat (sans effet visible dans les deux clients). Simulateur :
    `sim scroll`. Liens d'objet de la discussion faits dans ArchRust le 19 novembre 2026 (Ctrl + clic, balise
    `<ITEM::IID::nom>` d'Archonia). Renforcement, sockets et pierres d'un objet d'autrui : AGPMITEMCONVERT op 0
-   après l'op 32 (22 novembre 2026). Restent : ops d'Archonia que le serveur ignore (AgpmItem 34 à 51 : verrou, tri des sacs,
+   après l'op 32 (22 novembre 2026). Restent : ops d'Archonia que le serveur ignore (AgpmItem 34 à 51 sauf le verrou, op 36 fait : tri des sacs,
    transmogrification, relances d'options ; AgpmCharacter 1 et 38), types que le client de Webzen envoie déjà et
    qu'ArchCore refuse à la réception (AgcmRecruit 0x0A, AgpmCashMall 0x2E, AgpmCasper 0x19, AgpmScript 0x45,
    AgpmAdmin 0x12 ; voir [[Protocole réseau|FR-Protocole-reseau]]).
@@ -426,7 +427,7 @@
    [[Protocole réseau|FR-Protocole-reseau]], « Client de Webzen et Archonia »). Aucun champ mal lu ; corrigé :
    alliance et hostilité refusées par l'option 0x40 → code 94 (au lieu de 0x3c et 0x4b), départ et exclusion de
    guilde refusés en zone de siège en guerre (code 97 du client de Webzen) ; scénarios `guildrelation` et `siege`
-   étendus. Restent : AgpmItem op 31 (objet sur une cible) et le renommage de guilde (codes 51 à 54), non faits.
+   étendus. AgpmItem op 31 (objet sur une cible) et le renommage de guilde (codes 51 à 54) faits depuis.
 
 000. Quêtes des objets du monde (8 novembre 2026) : relevé dans Archonia et dans le client de Webzen (événement 27
    d'un objet des `obj*.ini`, EVENT_BASE de type 1, rayon de l'objet + 50 au champ 3 d'AGPMEVENTQUEST, fenêtre

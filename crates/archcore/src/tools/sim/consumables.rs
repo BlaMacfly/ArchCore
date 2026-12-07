@@ -155,6 +155,10 @@ async fn scenario(cfg: &crate::config::Config, db: &crate::db::Databases, id: u3
     action_status(&mut w, 2, "mort").await?;
     use_item(&mut w, orb).await?;
     action_status(&mut w, 0, "ressuscité sur place").await?;
+    // Talisman encore en cours d'utilisation : son effet revient à la résurrection (règle ArchCore).
+    let back = effect_on(&mut w, GROWTH).await?;
+    anyhow::ensure!(back > 0 && back <= 1_800_000, "effet du talisman repris : {back} ms");
+    println!("  ✓ effet {GROWTH} du talisman repris à la résurrection ({} s)", back / 1000);
     let used = w.world.expect_where(|q| q.is(it, Some(4)) && q.int(3) == Some(REVERSE_ORB) && q.int(4) == Some(me), 3000, "op 4 de l'orbe").await?;
     let reuse = w.world.expect_where(|q| q.is(it, Some(18)) && q.int(4) == Some(me), 3000, "op 18").await?;
     anyhow::ensure!(used.int(18) == Some(ORB_REUSE) && reuse.int(18) == Some(ORB_REUSE), "recharges {:?} / {:?}", used.int(18), reuse.int(18));
@@ -168,7 +172,8 @@ async fn scenario(cfg: &crate::config::Config, db: &crate::db::Databases, id: u3
     println!("  ✓ second orbe pendant la recharge : op 18 ({left} ms), op 27 code 3");
     w.world.send(c, Fields::new(c).with(0, 9).with(1, w.cid)).await?;
     action_status(&mut w, 0, "ressuscité au village").await?;
-    println!("  ✓ résurrection au village (op 9)");
+    effect_on(&mut w, GROWTH).await?;
+    println!("  ✓ résurrection au village (op 9), effet du talisman repris");
 
     step("maître des compétences : oubli, or rendu, une seule fois");
     master_initialize(&mut w).await?;

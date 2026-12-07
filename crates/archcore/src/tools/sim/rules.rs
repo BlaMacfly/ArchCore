@@ -209,8 +209,16 @@ pub async fn lifetime(user: &str, pass: &str, char_name: &str) -> anyhow::Result
     step("date passée en base, nouvelle entrée : message système 5, objet retiré");
     drop(w);
     tokio::time::sleep(Duration::from_millis(800)).await;
+    let in_use = |iid: i64| {
+        let db = db.clone();
+        async move { db.characters.first("SELECT in_use FROM character_items WHERE id = ?", (iid,)).await.map(|r| r.map(|r| crate::db::col::<i64>(&r, "in_use")).unwrap_or(0)) }
+    };
     db.characters.exec("UPDATE character_items SET expire_at = ? WHERE id = ?", (unix_now() - 5, day)).await?;
+    // L'ancienne session (gardée 60 s pour la reconnexion) quitte le monde à la nouvelle entrée et enregistre ses objets
+    // en cours d'utilisation.
     let mut w = enter_world(&cfg, user, pass, char_name, "").await?;
+    anyhow::ensure!(in_use(half).await? == 1, "talisman de 30 min non enregistré en cours d'utilisation à la sortie");
+    println!("  ✓ sortie : talisman de 30 min enregistré en cours d'utilisation (colonne in_use)");
     let sm = &schema::SYSTEM_MESSAGE;
     let msg = w.world.expect_where(|q| q.is(sm, Some(0)) && q.int(1) == Some(5), 15_000, "message système 5").await?;
     println!("  ✓ message système 5 : {}", msg.fields().text(4).unwrap_or_default());
@@ -219,6 +227,13 @@ pub async fn lifetime(user: &str, pass: &str, char_name: &str) -> anyhow::Result
     let kept: i64 = db.characters.first("SELECT remain_ms FROM character_items WHERE id = ?", (half,)).await?.map(|r| crate::db::col(&r, "remain_ms")).unwrap_or(0);
     anyhow::ensure!((1_700_000..=1_800_000).contains(&kept), "reste enregistré du talisman de 30 min : {kept}");
     println!("  ✓ talisman de 30 min : {kept} ms enregistrés");
+    // Repris à l'entrée : toujours en cours d'utilisation quand cette session quitte le monde à l'entrée suivante.
+    drop(w);
+    tokio::time::sleep(Duration::from_millis(800)).await;
+    let w = enter_world(&cfg, user, pass, char_name, "").await?;
+    anyhow::ensure!(in_use(half).await? == 1, "talisman de 30 min plus en cours d'utilisation après une reconnexion");
+    drop(w);
+    println!("  ✓ talisman de 30 min repris à l'entrée, encore en cours d'utilisation à la sortie suivante");
     db.characters.exec("DELETE FROM character_items WHERE character_id = ? AND template_id IN (?, ?)", (id, TALISMAN_DAY, TALISMAN_30)).await?;
     println!("\nobjets à durée : OK");
     Ok(())

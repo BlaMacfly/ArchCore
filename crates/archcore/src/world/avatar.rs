@@ -88,6 +88,17 @@ pub async fn use_item(ctx: &WorldCtx, st: &mut WorldState, sid: u32, item: &Inve
     Ok(())
 }
 
+/// Costume `iid` repris à l'entrée en jeu (consumables.rs) : ses pièces remises si aucune partie n'est occupée.
+pub fn resume(ctx: &WorldCtx, st: &mut WorldState, sid: u32, iid: u32) {
+    let Some(p) = st.players.get(&sid).filter(|p| p.inventory.avatar_item.is_none()) else { return };
+    let Some(tid) = p.inventory.cash.get(&iid).map(|i| i.tid) else { return };
+    let Some(pieces) = ctx.catalog.avatars.get(&tid).and_then(|set| parts(ctx, set)) else { return };
+    if pieces.iter().any(|(_, part)| p.inventory.equipment.contains_key(part)) {
+        return;
+    }
+    put_on(st, sid, iid, &pieces);
+}
+
 /// Pièces portées, annoncées au joueur et à ceux qui le voient.
 fn put_on(st: &mut WorldState, sid: u32, iid: u32, pieces: &[(u32, i64)]) {
     let mut worn = Vec::new();

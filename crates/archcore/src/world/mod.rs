@@ -559,6 +559,8 @@ impl Connection for WorldConn {
                     char_mgr_op::KEEPALIVE => {}
                     char_mgr_op::ENTER_WORLD => {
                         enter_world(ctx, &mut st, s);
+                        // Costume et effets des objets en cours d'utilisation repris (consumables.rs).
+                        consumables::resume_at_entry(ctx, &mut st, s.id(), Instant::now());
                         // Compensation retenue pour ce personnage à l'écran de sélection (compensation.rs).
                         compensation::on_enter(ctx, &mut st, s.id()).await?;
                     }
@@ -698,6 +700,10 @@ pub(super) async fn remove_player(ctx: &WorldCtx, st: &mut WorldState, sid: u32)
     guild::warehouse::on_leave_world(st, sid);
     // Ses invocations disparaissent avec lui.
     summons::on_owner_leave(st, sid);
+    // Objets en cours d'utilisation enregistrés, repris à la prochaine entrée (consumables.rs).
+    if let Err(e) = presence::save_in_use(ctx, st, sid).await {
+        warn!("[world] objets en cours d'utilisation de #{sid} : {e:#}");
+    }
     if let Err(e) = presence::leave(ctx, st, sid).await {
         warn!("[world] départ de #{sid} : {e:#}");
     }
@@ -769,6 +775,8 @@ async fn game_enter(ctx: &WorldCtx, st: &mut WorldState, s: &SessionHandle, p: &
     if sorted > 0 {
         info!("[world] {} : {sorted} objet(s) Cash rangé(s) dans l'inventaire Cash", ch.name);
     }
+    // Objets Cash en cours d'utilisation à la sortie : rallumés avant l'envoi de l'inventaire (consumables.rs).
+    consumables::restore_in_use(ctx, &mut inventory);
     let bank = bank::Bank::load(&ctx.db, account.id).await?;
     let quests = quests::PlayerQuests::load(&ctx.db, ch.id).await?;
     let ui_status = ui_status::UiStatus::load(&ctx.db, ch.id, &inventory).await?;

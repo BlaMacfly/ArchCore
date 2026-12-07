@@ -42,6 +42,7 @@ entre deux passages (chacun range ce qu'il crée, mais un échec laisse son éta
 | `Rules.EntryInvincibleSeconds = 0` | tous ceux qui se font frapper dès l'entrée en jeu (combat, potions, pk, contre-attaque…) |
 | `Siege.CarveSeconds = 5`, `Siege.MinGuildMembers = 1`, `Siege.MinGuildAgeDays = 0`, `ARCHCORE_SIEGE_ENABLED=0` | `siege`, `archlord` |
 | `Item.TransformMaxDurationMs = 8000` (serveur et simulateur) | `morph` |
+| `World.ExitOnRestart = 1` | `shutdown` (le serveur s'arrête : le relancer ensuite) |
 | `ARCHCORE_GUILD_DESTROY_DELAY_HOURS=0`, `ARCHCORE_GUILD_BATTLE_READY_SECONDS=10` | guildes, combat de guildes (`guilddestroy` veut au contraire le délai par défaut) |
 | Shrine 1 à 5 s de gravure et 10 s d'occupation (table `shrine` de la base monde de test) | `shrine` |
 | `ARCHCORE_SIM_CREATE_TID=1724` à la première création de SimScion | `evolution` |

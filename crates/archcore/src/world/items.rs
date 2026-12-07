@@ -731,9 +731,14 @@ pub struct Inventory {
     pub sub: BTreeMap<u32, InventoryItem>,
     /// Inventaire étendu (statut 15) : `grid` = [sac, ligne, colonne].
     pub charging: BTreeMap<u32, InventoryItem>,
-    /// Objets Cash en cours d'utilisation (octet « inuse » du mini Cash) ; jamais enregistré : le familier ne revient
-    /// pas de lui-même à l'entrée en jeu.
+    /// Objets Cash en cours d'utilisation (octet « inuse » du mini Cash). Enregistrés (colonne `in_use`, avec les objets
+    /// allumés et le costume) et repris à l'entrée en jeu, sauf les familiers, qui ne reviennent pas d'eux-mêmes
+    /// (`consumables::restore_in_use`).
     pub in_use: BTreeSet<u32>,
+    /// Objets enregistrés en cours d'utilisation, à reprendre une fois l'inventaire envoyé (`consumables::resume_at_entry`).
+    pub resume: BTreeSet<u32>,
+    /// Derniers objets enregistrés en cours d'utilisation (colonne `in_use`).
+    pub saved_in_use: BTreeSet<u32>,
     /// Costume porté (`avatar.rs`) : l'objet de l'inventaire Cash, et ses pièces, qui ne comptent pas dans les facteurs.
     pub avatar_item: Option<u32>,
     pub avatar: Vec<InventoryItem>,
@@ -797,11 +802,25 @@ impl Inventory {
         if let Ok(rows) = db.characters.rows("SELECT id FROM character_items WHERE character_id = ? AND locked <> 0", (character_id,)).await {
             inv.locked = rows.iter().map(|r| col::<u32>(r, "id")).collect();
         }
+        // Objets en cours d'utilisation à la sortie, repris à l'entrée (consumables.rs) ; rien si la colonne manque.
+        if let Ok(rows) = db.characters.rows("SELECT id FROM character_items WHERE character_id = ? AND in_use <> 0", (character_id,)).await {
+            inv.resume = rows.iter().map(|r| col::<u32>(r, "id")).collect();
+            inv.saved_in_use = inv.resume.clone();
+        }
         // Ramassage automatique du sac du familier : actif si la colonne manque (base pas encore migrée).
         if let Ok(Some(r)) = db.characters.first("SELECT pet_auto_pick FROM characters WHERE id = ?", (character_id,)).await {
             inv.no_auto_pick = col::<i64>(&r, "pet_auto_pick") == 0;
         }
         Ok(inv)
+    }
+
+    /// Enregistre les objets en cours d'utilisation (colonne `in_use`) : `iids` à 1, les autres objets du personnage à 0.
+    pub async fn save_in_use(db: &Databases, character_id: u32, iids: &BTreeSet<u32>) -> anyhow::Result<()> {
+        db.characters.exec("UPDATE character_items SET in_use = 0 WHERE character_id = ? AND in_use <> 0", (character_id,)).await?;
+        for iid in iids {
+            db.characters.exec("UPDATE character_items SET in_use = 1 WHERE id = ? AND character_id = ?", (*iid, character_id)).await?;
+        }
+        Ok(())
     }
 
     /// Range dans l'inventaire Cash les objets Cash encore enregistrés dans l'inventaire ordinaire (objets d'avant

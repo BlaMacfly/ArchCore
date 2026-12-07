@@ -1174,6 +1174,8 @@ pub fn revive(ctx: &WorldCtx, st: &mut WorldState, sid: u32) {
     send_around(st, sid, &plain);
     // Le droit de mettre son tueur à prix s'éteint.
     super::wanted::on_resurrect(st, sid);
+    // Effets des objets Cash en cours d'utilisation reposés (règle ArchCore, consumables.rs).
+    super::consumables::resume_all(ctx, st, sid, Instant::now());
 }
 
 /// Montre un monstre réapparu aux joueurs qui voient son secteur.
