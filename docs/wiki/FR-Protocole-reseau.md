@@ -520,11 +520,21 @@ client affiche « HaveToBuyChargingBag ». Le « Sell All » du grand sac foncti
 `UI_ItemLock` ; un objet de l'inventaire, du sac du familier, de l'inventaire étendu ou de l'inventaire Cash lâché dans
 sa case part sur « Confirm » par l'op 36 (IID au champ 2, CID au champ 4, champ 19 = 0x2000 ; FUN_1407c1a10 et
 FUN_1401ca610 d'Archonia). Chaque demande verrouille ou déverrouille ; le serveur répond par l'op 36 et les drapeaux
-de l'objet au champ 19 (0x2000 verrouillé, 0), et, à l'entrée en jeu, une op 36 par objet verrouillé. Le client
+de l'objet au champ 19 (0x2000 verrouillé, 0), puis par une **op 2** qui porte au champ 19 tous les drapeaux de
+l'objet ; à l'entrée en jeu, les deux paquets pour chaque objet verrouillé. Archonia n'a aucun abonné au rappel de
+l'op 36 (index 0x6F, FUN_1401737f0 sans appelant) : seuls les ops 0 et 2 écrivent ses drapeaux (`AgpdItem+0x218`,
+FUN_1401b3930 et FUN_1401b4d00), en les **remplaçant** tous (le bit 30 y ajoute 0x1 | 0x8). Le client
 affiche « Item_Locked_Type » (« Locked ») dans l'info-bulle au bit 0x2000. Un objet verrouillé ne se vend pas au
 marchand (« Sell All » le laisse, comme le dit sa confirmation), ne se détruit pas, ne s'échange pas, ne se met pas en
 vente et ne part pas par courrier (règles d'ArchCore, déduites de ce texte). En base : `character_items.locked`. Choix
 d'ArchCore : la demande bascule le seul verrou (qu'Archonia envoie un ensemble de drapeaux n'est pas établi).
+
+**Drapeaux de liaison (champ 19).** Bits lus par l'info-bulle d'Archonia (0x140547400) : 0x8 « Item_Bound_On_Owner »
+(FUN_1401c29f0, prioritaire), sinon 0x1 « Item_Bind_On_Acquire », 0x2 « Item_Bind_On_Equip », 0x4 « Item_Bind_On_Use »
+(FUN_1401c27b0), en couleur `ITEM_TOOLTIP_COLOR_BOUND_TYPE` ; 0x1, 0x2 ou 0x4 rendent l'objet « lié » pour l'échange et
+le courrier. Les tables n'ont que « BoundType » 1 (5 066 modèles, plus une épée de test à 2) : l'op 0 d'un tel objet
+porte le champ 19 = 0x9 (lié à l'obtention, donc à son propriétaire), plus 0x2000 s'il est verrouillé dans l'op 2.
+Le bit 30 (lié définitivement) n'est pas envoyé : un objet lié s'échange avec un Marvel Scroll of Release.
 
 ## Options des objets (type 0x04, champ 20)
 

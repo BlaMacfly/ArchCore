@@ -506,11 +506,21 @@ inventory's.
 **Item lock (op 36).** An Archonia addition kept (absent from Webzen's client): the inventory padlock opens
 `UI_ItemLock`; an item of the inventory, pet bag, expanded inventory or Cash inventory dropped in its slot is sent on
 "Confirm" by op 36 (IID field 2, CID field 4, field 19 = 0x2000; Archonia FUN_1407c1a10, FUN_1401ca610). Each request
-locks or unlocks; the server answers op 36 with the item's flags in field 19 (0x2000 locked, 0), and on entering the
-world one op 36 per locked item. The client shows "Item_Locked_Type" ("Locked") in the tooltip at bit 0x2000. A locked
+locks or unlocks; the server answers op 36 with the item's flags in field 19 (0x2000 locked, 0), then an **op 2**
+carrying all the item's flags in field 19; on entering the world, both packets for each locked item. Archonia has no
+subscriber for the op 36 callback (index 0x6F, FUN_1401737f0 has no caller): only ops 0 and 2 write its flags
+(`AgpdItem+0x218`, FUN_1401b3930 and FUN_1401b4d00), **replacing** them all (bit 30 adds 0x1 | 0x8). The client shows
+"Item_Locked_Type" ("Locked") in the tooltip at bit 0x2000. A locked
 item cannot be sold to an NPC ("Sell All" leaves it, as its confirmation text says), destroyed, traded, put up for
 auction or mailed (ArchCore's rules, deduced from that text). Database: `character_items.locked`. ArchCore's choice:
 the request is handled as a toggle of the lock alone (whether Archonia sends a whole flag set is not established).
+
+**Binding flags (field 19).** Bits read by Archonia's tooltip (0x140547400): 0x8 "Item_Bound_On_Owner" (FUN_1401c29f0,
+first), otherwise 0x1 "Item_Bind_On_Acquire", 0x2 "Item_Bind_On_Equip", 0x4 "Item_Bind_On_Use" (FUN_1401c27b0), in the
+`ITEM_TOOLTIP_COLOR_BOUND_TYPE` colour; 0x1, 0x2 or 0x4 make the item "bound" for trade and mail. The tables only use
+"BoundType" 1 (5,066 templates, plus one test sword with 2): op 0 of such an item carries field 19 = 0x9 (bound on
+acquire, hence to its owner), plus 0x2000 in op 2 when it is locked. Bit 30 (bound forever) is not sent: a bound item
+can be traded with a Marvel Scroll of Release.
 
 ## Item options (type 0x04, field 20)
 

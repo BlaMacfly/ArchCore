@@ -38,6 +38,40 @@ pub mod item_op {
 
 /// Drapeau « verrouillé » du champ 19 (Archonia : bit 0x2000 de l'objet, info-bulle « Item_Locked_Type »).
 pub const STATUS_FLAG_LOCKED: i64 = 0x2000;
+/// Drapeaux de liaison du champ 19 (`AgpdItem+0x218`, lus par `FUN_1401c27b0` et `FUN_1401c29f0` pour l'infobulle,
+/// `0x140547400`) : 0x1 « Item_Bind_On_Acquire », 0x2 « Item_Bind_On_Equip », 0x4 « Item_Bind_On_Use », 0x8
+/// « Item_Bound_On_Owner » (prioritaire). Archonia juge « lié » sur 0x1, 0x2 ou 0x4 (échange avec un parchemin
+/// Marvel, courrier refusé) ; le bit 30 (lié définitivement) n'est pas envoyé, un objet lié s'échangeant avec un
+/// parchemin (`trade.rs`).
+pub const STATUS_FLAG_BIND_ON_ACQUIRE: i64 = 0x1;
+pub const STATUS_FLAG_BOUND_ON_OWNER: i64 = 0x8;
+
+/// TID des modèles liés dès l'obtention (« BoundType » 1), remplis au chargement du catalogue : `item_add_of` les
+/// lit sans recevoir le catalogue.
+static BOUND_TIDS: std::sync::RwLock<BTreeSet<u32>> = std::sync::RwLock::new(BTreeSet::new());
+
+/// Ajoute des modèles liés dès l'obtention (chargement du catalogue, tests).
+pub fn set_bound_tids(tids: impl IntoIterator<Item = u32>) {
+    if let Ok(mut bound) = BOUND_TIDS.write() {
+        bound.extend(tids);
+    }
+}
+
+/// Drapeaux d'état (champ 19 d'AGPMITEM) d'un objet du modèle `tid` : lié dès l'obtention, donc lié à son
+/// propriétaire (0x1 | 0x8), et verrouillé (0x2000). Archonia remplace tous les drapeaux de l'objet par le champ 19
+/// (op 0 `FUN_1401b3930`, op 2 `FUN_1401b4d00`) : on les envoie donc toujours ensemble.
+pub fn status_flags(tid: u32, locked: bool) -> i64 {
+    let bound = BOUND_TIDS.read().map(|s| s.contains(&tid)).unwrap_or(false);
+    (if bound { STATUS_FLAG_BIND_ON_ACQUIRE | STATUS_FLAG_BOUND_ON_OWNER } else { 0 }) | if locked { STATUS_FLAG_LOCKED } else { 0 }
+}
+
+/// AGPMITEM op 2 des seuls drapeaux d'état d'un objet (champ 19) : verrou posé ou levé, objets verrouillés à
+/// l'entrée en jeu. Archonia n'a aucun abonné au rappel de l'op 36 (index 0x6F) : seuls les ops 0 et 2 mettent ses
+/// drapeaux à jour.
+pub fn status_flags_update(iid: u32, tid: u32, owner: u32, locked: bool) -> Vec<u8> {
+    let s = &schema::ITEM;
+    build_packet(s, &Fields::new(s).with(0, item_op::UPDATE).with(2, iid).with(3, tid).with(4, owner).with(19, status_flags(tid, locked)))
+}
 
 /// AGPMITEM op 36 : drapeaux de statut de l'objet `iid` (champ 19).
 pub fn status_flag_packet(iid: u32, owner: u32, locked: bool) -> Vec<u8> {
@@ -173,6 +207,8 @@ pub fn item_add_with_cash(i: &InventoryItem, owner: u32, status: i64, grid: Opti
     let f = Fields::new(s).with(0, item_op::ADD).with(1, status).with(2, i.iid).with(3, i.tid).with(4, owner).with(5, i.count).with(26, i.iid as u64);
     let f = f.with_opt(grid_field(status), grid.filter(|_| sends_grid(status)).map(grid_mini));
     let f = f.with_opt(23, cash);
+    // Objet lié : drapeaux de liaison (champ 19) ; le verrou suit par l'op 2 (`item_lock.rs`).
+    let f = f.with_opt(19, Some(status_flags(i.tid, false)).filter(|v| *v != 0));
     // Durabilité entamée : facteur « objet » (champ 10) ; pleine, le client garde celle du modèle.
     let f = f.with_opt(10, (i.durability >= 0).then(|| durability_factors(i.durability)));
     build_packet(s, &f.with_opt(20, (!i.options.is_empty()).then(|| super::options::options_mini(&i.options))))
@@ -564,6 +600,7 @@ impl ItemCatalog {
                 (tid, ItemData { tid, name: col(r, "name"), npc_price: col(r, "npc_price"), pc_price: col(r, "pc_price"), charisma_price: col(r, "npc_charisma_price"), coin_price: col(r, "npc_shrine_coin"), stack: col::<i64>(r, "stack").max(1), equip, potion, scroll, stone, usable_type, option_tids, kind, bound_type, cash, enable_on_ride, auction_category, event_item, use_restrict })
             })
             .collect();
+        set_bound_tids(items.values().filter(|d| d.bound_type == 1).map(|d| d.tid));
         let raws: Vec<(u32, serde_json::Value)> =
             rows.iter().filter_map(|r| Some((col::<u32>(r, "tid"), serde_json::from_str::<serde_json::Value>(&col::<String>(r, "raw")).ok()?))).collect();
         let mut morph: HashMap<u32, super::morph::Potion> = raws.iter().filter_map(|(tid, raw)| super::morph::Potion::from_raw(raw).map(|p| (*tid, p))).collect();

@@ -471,6 +471,8 @@ pub struct InWorld {
     pub login_guild: Option<String>,
     /// Compensation annoncée par la liste des personnages (op 17) : identifiant et objets.
     pub login_compen: Option<(i64, String)>,
+    /// Drapeaux d'état reçus à l'entrée en jeu par une op 2 d'AGPMITEM (champ 19) : (IID, drapeaux).
+    pub login_item_flags: Vec<(i64, i64)>,
     pub start: Vec3,
     /// Monstres reçus à l'entrée en jeu.
     pub monsters: Vec<SeenMonster>,
@@ -766,6 +768,7 @@ pub async fn enter_world_opts(cfg: &Config, user: &str, pass: &str, char_name: &
     let mut effects = Vec::new();
     let (mut quests_done, mut quests_active, mut quests_tracked) = (Vec::new(), Vec::new(), Vec::new());
     let mut language_ack = None;
+    let mut login_item_flags = Vec::new();
     loop {
         let p = world
             .expect_where(
@@ -777,6 +780,7 @@ pub async fn enter_world_opts(cfg: &Config, user: &str, pass: &str, char_name: &
                         || q.is(&schema::ARCHCORE_EXT, Some(ext_op::LANGUAGE_ACK))
                         || q.is(&schema::RIDE, None)
                         || q.is(&schema::SKILL, Some(4))
+                        || (q.is(&schema::ITEM, Some(2)) && q.int(19).is_some())
                         || q.is(cm, Some(char_mgr_op::FINISH_ENTER))
                 },
                 5000,
@@ -788,6 +792,10 @@ pub async fn enter_world_opts(cfg: &Config, user: &str, pass: &str, char_name: &
         }
         if p.ptype == schema::ARCHCORE_EXT.id {
             language_ack = p.fields().text(16);
+            continue;
+        }
+        if p.ptype == schema::ITEM.id {
+            login_item_flags.push((p.int(2).unwrap_or(0), p.int(19).unwrap_or(0)));
             continue;
         }
         if p.ptype == schema::RIDE.id {
@@ -858,7 +866,7 @@ pub async fn enter_world_opts(cfg: &Config, user: &str, pass: &str, char_name: &
     println!("  niveau {level}, {} compétence(s) : {skills:?}", skills.len());
     println!("  entrée en jeu confirmée");
     println!("  quêtes : terminées {quests_done:?}, en cours {quests_active:?}");
-    Ok(InWorld { world, cid, login_guild, login_compen, start, monsters, npcs, level, bank_money, bank_size, items, quests_done, quests_active, quests_tracked, skills, language_ack, converts, durabilities, transform, rides, tid, effects, game_ms, time_speed, timer_at, server_time, item_keys })
+    Ok(InWorld { world, cid, login_guild, login_compen, login_item_flags, start, monsters, npcs, level, bank_money, bank_size, items, quests_done, quests_active, quests_tracked, skills, language_ack, converts, durabilities, transform, rides, tid, effects, game_ms, time_speed, timer_at, server_time, item_keys })
 }
 
 async fn client(user: &str, pass: &str, char_name: &str, commands: &[String]) -> anyhow::Result<()> {

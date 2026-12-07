@@ -15,7 +15,7 @@
 //! drapeaux complets. Archonia, à la réception de l'op 36 (FUN_1401b0e10), passe le champ 19 au rappel 0x6F
 //! d'AgpmItem (abonnement FUN_1401737f0) ; l'abonné, et donc s'il remplace ou bascule, n'a pas été trouvé.
 
-use super::items::{item_op, status_flag_packet};
+use super::items::{item_op, status_flag_packet, status_flags_update};
 use super::{send_system, WorldCtx, WorldState};
 use crate::{debug, info};
 use archcore_net::Packet;
@@ -34,11 +34,15 @@ pub fn refuse_locked(st: &WorldState, sid: u32, iid: u32, what: &str) -> bool {
     true
 }
 
-/// Op 36 à l'entrée en jeu : les objets verrouillés.
+/// À l'entrée en jeu, les objets verrouillés : op 36 (ArchRust) et op 2 au champ 19 (Archonia, qui ignore l'op 36).
 pub fn on_enter(st: &WorldState, sid: u32) {
     let Some(p) = st.players.get(&sid) else { return };
     for iid in &p.inventory.locked {
         p.send_raw(status_flag_packet(*iid, p.ch.id, true));
+        let held = p.inventory.get_usable(*iid).or_else(|| p.inventory.equipment.values().find(|i| i.iid == *iid)).or_else(|| p.bank.items.get(iid));
+        if let Some(tid) = held.map(|i| i.tid) {
+            p.send_raw(status_flags_update(*iid, tid, p.ch.id, true));
+        }
     }
 }
 
@@ -60,6 +64,7 @@ pub async fn on_request(ctx: &WorldCtx, st: &mut WorldState, sid: u32, p: &Packe
         player.inventory.locked.remove(&iid);
     }
     player.send_raw(status_flag_packet(iid, player.ch.id, locked));
+    player.send_raw(status_flags_update(iid, item.tid, player.ch.id, locked));
     let label = ctx.catalog.get(item.tid).map(|d| d.name.clone()).unwrap_or_default();
     info!("[verrou] {} {} {label} ({iid})", player.ch.name, if locked { "verrouille" } else { "déverrouille" });
     Ok(())
@@ -76,5 +81,22 @@ mod tests {
         assert_eq!((p.int(0), p.int(2), p.int(4), p.int(19)), (Some(36), Some(77), Some(9), Some(0x2000)));
         let p = decode_packet(&schema::ITEM, &status_flag_packet(77, 9, false)).unwrap();
         assert_eq!(p.int(19), Some(0));
+    }
+
+    /// Archonia remplace ses drapeaux par le champ 19 : l'op 2 porte liaison et verrou ensemble, l'op 0 d'un objet lié
+    /// ses bits de liaison (0x1 | 0x8), rien pour un objet ordinaire.
+    #[test]
+    fn drapeaux_du_champ_19() {
+        use crate::world::items::{item_add_of, set_bound_tids, Grid, InventoryItem};
+        set_bound_tids([999_001]);
+        let p = decode_packet(&schema::ITEM, &status_flags_update(77, 999_001, 9, true)).unwrap();
+        assert_eq!((p.int(0), p.int(2), p.int(3), p.int(19)), (Some(2), Some(77), Some(999_001), Some(0x2009)));
+        let p = decode_packet(&schema::ITEM, &status_flags_update(78, 999_002, 9, false)).unwrap();
+        assert_eq!(p.int(19), Some(0));
+        let item = |tid| InventoryItem { iid: 5, tid, count: 1, grid: [0, 0, 0] as Grid, conv: Default::default(), options: Vec::new(), durability: -1 };
+        let add = decode_packet(&schema::ITEM, &item_add_of(&item(999_001), 9, 2, Some([0, 0, 0]))).unwrap();
+        assert_eq!(add.int(19), Some(0x9));
+        let add = decode_packet(&schema::ITEM, &item_add_of(&item(999_002), 9, 2, Some([0, 0, 0]))).unwrap();
+        assert_eq!(add.int(19), None);
     }
 }
