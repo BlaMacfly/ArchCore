@@ -84,6 +84,17 @@ The character (`sima` / `SimA` by default) gets 1000 gold and appears next to Da
 The test opens his shop, checks the list, buys 3 small life potions and sells them back. It changes
 the character's gold, position and inventory: run it against a test server too.
 
+```bash
+ARCHCORE_CONF_DIR=config/test archcore sim shrineshop [user] [pass] [character]
+```
+
+Shrine shop of the "Event" NPCs (GM account, `gmtest` / `GmTest` by default; world imported with the content layer): at
+the <Cien> Event, 16 items in order (Lumen Karon and Xenon, Dragon Scion Amento armour, elixirs); Lumen Karon refused
+with 119 Shrine Coins (result 11), bought with 120 in two stacks (240,000 charisma points, stacks removed), Elixir of
+Accuracy bought (charisma at 0 in the database), a second one refused (result 10); at the <Anchorville> Event, 34
+items in order (lists 435, 436 and 443). It sets the character's charisma and removes its Shrine Coins in the
+database.
+
 ## Combat test
 
 ```bash

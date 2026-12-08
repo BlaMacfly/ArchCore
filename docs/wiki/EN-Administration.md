@@ -126,8 +126,9 @@ the shutdown takes less than a second.
 
 Current limits:
 
-- Experience, gold and loot rates apply; unique loot, charisma, prestige and the chat bonus are kept
-  but have no effect, the matching systems being absent.
+- Experience, gold, loot and charisma rates apply (charisma gained in player-versus-player fights, in the Shrines and
+  with `/charisma`); unique loot, prestige and the chat bonus are kept but have no effect, the matching systems being
+  absent.
 - Chat mutes are kept in memory and are lost on restart.
 - With `/create`, the last number at 1 binds the item to its character (7 December 2026, `character_items.bound`
   column): it lands in a slot of its own, never on a stack, with the original binding flags (`Item_Bound_On_Owner`

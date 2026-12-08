@@ -72,6 +72,7 @@ les valeurs.
 | `skill_mastery` | `SkillMastery_High.txt`, `SkillMastery_Heroic.txt` | Arbres de maîtrise : clé (TID du modèle, 10000 + race pour « 10004;4 »), compétence, arbre (1 supérieur, 2 héroïque), compétences exigées `[[TID, niveau]…]` (ConditionA, B), niveaux dans la classe d'un modèle `class_points` `[[TID du modèle, niveaux]…]` (ConditionC), total (ConditionD : niveaux cumulés, ou points héroïques) |
 | `product_category`, `product_compose`, `product_exp`, `product_gather`, `product_result_item` | `productcategory.txt`, `productcompose.txt`, `productexp.txt`, `productgather.txt`, `productresultitem.txt` | Production : compétence de chaque catégorie, 95 recettes (matériaux `[[TID, quantité]…]`, prix, niveau, chance), niveaux 1 à 15, 760 monstres récoltables, objets récoltés par ensemble et niveau (noms de compétence résolus par `SKILLTEMPLATE.ini`) |
 | `npc_spawn` | `npc.ini` (fusion avec la table EP8) | 557 PNJ : modèle, nom, position, orientation, fonctions brutes |
+| `npc_trade_list` | `npctradelist.txt` des tables du serveur d'origine | Listes de vente : modèle (« Template » de la fonction 9 des PNJ), rang, objet, quantité ; boutiques communes avec `npctradeitemlist.txt` du client, plus les 11 listes de la boutique des Shrines de la table EP8 seule (articles payés en charisme ou en Shrine Coins) |
 | `client_table` | autres tables | Textes entiers (ligne 0) : `itemoptiontable.txt`, `itemruneattributetable.txt`, `ItemConvertTable.txt`, `itemlotterybox.txt`, `avatarset.ini`, `refineryrecipetable.txt`, `gachatypetemplate.ini`, `gachadroptable*.txt` (tables EP8), `cashmall.txt` (boutique Cash, table du serveur), `RegionTemplate.ini`, `TeleportPoint.ini` (EP8, gardés pour `export-client-tables`), `optionnumdroprate.txt`, `socketnumdroprate.txt` ; pour l'export, `SkillMastery_High.txt`, `SkillMastery_Heroic.txt` (fichiers lus par l'import), et avec `--webzen` `titledatatable.txt`, `titlestringtable.txt` (titres gardés, textes au format du client) et `questtemplate.ini@<langue>` (textes des quêtes de chaque langue de Webzen, JSON TID → colonne → texte) |
 | `monster_spawn` | tables du serveur d'origine (`spawndatatable.txt` + `spawninstancetable.txt`) | 12 802 points d'apparition, 36 960 créatures : modèle, niveau (celui du modèle EP8), nombre, réapparition (plage `respawn_sec`–`respawn_max_sec` pour les boss de `UIBoss.xml`), position, rayon, nom public (`CharacterTemplatePublic.ini`) |
 | `map_segment` | `world/node_data` du serveur d'origine | 45 312 secteurs : sol infranchissable et région par segment de 400 unités |
@@ -130,7 +131,9 @@ contenu propre à ArchCore (corrections, apparitions ajoutées, PNJ créés avec
 Les tables **`shrine`** (Shrines : région centrale, jours, heure, durée, gravure, occupation, niveaux, effectif par
 race) et **`shrine_reward`** (récompenses `Carving`, `WinRace`, `Common` : objet, quantité, charisme), créées par une
 migration, ne viennent d'aucun fichier du client (les tables d'origine ne sont pas livrées) : elles sont remplies par
-`content/202610281700_shrines.sql` (valeurs choisies par ArchCore, à régler à volonté).
+`content/202610281700_shrines.sql` (valeurs choisies par ArchCore, à régler à volonté). La boutique des Shrines
+s'ajoute aux PNJ « Event » des quatre villes de race (`npc_spawn`, fonction 9) par
+`content/202612081200_boutique_shrines.sql`.
 
 La table **`import_run`** note chaque source lue (`client`, `relief`, `serveur`, `contenu`) : dossier, nombre de
 fichiers, empreinte SHA-256 (noms et tailles ; textes pour le contenu), version d'ArchCore, début et fin. Une fin

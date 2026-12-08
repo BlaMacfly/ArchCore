@@ -57,6 +57,9 @@ pub struct Ep8Sets {
     pub skills: HashSet<u32>,
     pub models: HashSet<u32>,
     pub options: HashSet<u32>,
+    /// Objets de la boutique des Shrines : vendus en charisme ou en Shrine Coins (« NPC Charisma Price »,
+    /// « NPC Shrine Coin » au-dessus de 0).
+    pub shrine_items: HashSet<u32>,
 }
 
 /// Clés numériques de la colonne `key` d'une table tabulée.
@@ -74,8 +77,20 @@ pub fn ini_keys(text: &str) -> HashSet<u32> {
 impl Ep8Sets {
     /// `itemdatatable.txt`, `characterdatatable.txt`, `skilltemplate.ini`, `itemoptiontable.txt` des tables EP8.
     pub fn from_texts(items: &str, models: &str, skills: &str, options: &str) -> Self {
-        Ep8Sets { items: tsv_keys(items, "TID"), models: tsv_keys(models, "TID"), skills: ini_keys(skills), options: tsv_keys(options, "tid") }
+        Ep8Sets { items: tsv_keys(items, "TID"), models: tsv_keys(models, "TID"), skills: ini_keys(skills), options: tsv_keys(options, "tid"), shrine_items: shrine_items(items) }
     }
+}
+
+/// TID des objets d'`itemdatatable.txt` vendus en charisme ou en Shrine Coins.
+pub fn shrine_items(items: &str) -> HashSet<u32> {
+    let (h, rows) = parse_tsv(items);
+    let col = |name: &str| h.iter().position(|x| x == name);
+    let (tid, prices) = (col("TID"), [col("NPC Charisma Price"), col("NPC Shrine Coin")]);
+    let cell = |r: &[String], c: Option<usize>| c.and_then(|i| r.get(i)).map(|v| v.trim().to_string()).unwrap_or_default();
+    rows.iter()
+        .filter(|r| prices.iter().any(|&c| js_number(&cell(r, c), 0.0) > 0.0))
+        .filter_map(|r| Some(cell(r, tid)).filter(|v| is_uint(v)).and_then(|v| v.parse().ok()))
+        .collect()
 }
 
 /// Texte tabulé en CRLF.
@@ -532,23 +547,46 @@ pub fn shop_blocks(text: &str) -> Vec<(u32, Vec<String>)> {
     out
 }
 
-/// Boutiques : contenu EP8 des boutiques communes au client et à la table EP8 ; celles du client seul et celles de la
-/// table EP8 seule sont écartées. Rend le texte, les boutiques gardées et (client seul, EP8 seul) écartées.
-pub fn merge_shops(ep8: &str, client: &str) -> (String, HashSet<u32>, usize, usize) {
+/// Boutiques fusionnées : texte EP8 gardé, numéros gardés, boutiques écartées (client seul, table EP8 seule) et
+/// boutiques des Shrines gardées de la table EP8 seule.
+#[derive(Debug, Default, Clone, PartialEq)]
+pub struct MergedShops {
+    pub text: String,
+    pub kept: HashSet<u32>,
+    pub client_only: usize,
+    pub ep8_only: usize,
+    pub shrine: usize,
+}
+
+/// Boutiques : contenu EP8 des boutiques communes au client et à la table EP8 ; celles du client seul (ajouts
+/// d'Archonia) sont écartées, comme celles de la table EP8 seule, sauf les listes de la boutique des Shrines : une
+/// boutique de la table EP8 seule dont un article se paie en charisme ou en Shrine Coins (`shrine_items`) est gardée.
+/// Aucun PNJ des données ne les tient : la couche de contenu les confie à des PNJ (`npc_trade.rs`).
+pub fn merge_shops(ep8: &str, client: &str, shrine_items: &HashSet<u32>) -> MergedShops {
     let client_ids: HashSet<u32> = shop_blocks(client).into_iter().map(|b| b.0).collect();
-    let e = shop_blocks(ep8);
-    let mut text = String::new();
-    let mut kept = HashSet::new();
-    for (id, lines) in &e {
-        if client_ids.contains(id) && kept.insert(*id) {
+    let sells_shrine_items = |lines: &[String]| {
+        lines.iter().any(|l| {
+            let mut c = l.split('\t').map(str::trim);
+            c.next() == Some("Item") && c.next().and_then(|t| t.parse::<u32>().ok()).is_some_and(|t| shrine_items.contains(&t))
+        })
+    };
+    let mut out = MergedShops::default();
+    for (id, lines) in &shop_blocks(ep8) {
+        let common = client_ids.contains(id);
+        if !common && !sells_shrine_items(lines) {
+            out.ep8_only += 1;
+            continue;
+        }
+        if out.kept.insert(*id) {
+            out.shrine += usize::from(!common);
             for l in lines {
-                text.push_str(l);
-                text.push_str("\r\n");
+                out.text.push_str(l);
+                out.text.push_str("\r\n");
             }
         }
     }
-    let ep8_only = e.iter().filter(|b| !client_ids.contains(&b.0)).count();
-    (text, kept.clone(), client_ids.len() - kept.len(), ep8_only)
+    out.client_only = client_ids.len() - out.kept.iter().filter(|id| client_ids.contains(id)).count();
+    out
 }
 
 /// Fenêtre des boss (UIBoss.xml) : blocs « <Boss …> » dont le TID est un modèle EP8. Rend le texte et les boss retirés.
@@ -627,7 +665,7 @@ mod tests {
 
     #[test]
     fn quetes_hors_ep8_retirees() {
-        let sets = Ep8Sets { items: [100].into(), models: [5].into(), skills: HashSet::new(), options: HashSet::new() };
+        let sets = Ep8Sets { items: [100].into(), models: [5].into(), ..Default::default() };
         let text = "Tid\tQuestName\tNeed_PreviousQuestTid\tComplete_MonsterA_Tid\tComplete_ItemTid\tGift_ItemA_Tid\tGift_NextQuest_TID\r\n\
                     1\tA\t\t5\t\t100\t2\r\n\
                     2\tB\t1\t5604\t\t\t\r\n\
@@ -699,11 +737,13 @@ mod tests {
         assert_eq!((kept, dropped, ep8_only), (2, 1, 1));
         let s = parse_ini(&text);
         assert_eq!((s[0].id.as_str(), s[0].first("SpecialType"), s[1].first("Group")), ("A", Some("3"), Some("2")), "ordre du client, valeurs EP8");
-        let ep8 = "Npc\t104\tDarryl\t//\r\nSell\t1\r\nItem\t11\t1\r\nItem\t12\t1\r\nNpc\t17\tGlobal Merchant\r\nItem\t1\t1\r\n";
+        let ep8 = "Npc\t104\tDarryl\t//\r\nSell\t1\r\nItem\t11\t1\r\nItem\t12\t1\r\nNpc\t17\tGlobal Merchant\r\nItem\t1\t1\r\nNpc\t443\t\t//\r\nItem\t50131\t1\r\n";
         let client = "Npc\t104\t<만물상인>\t//\r\nSell\t1\r\nItem\t11\t1\r\nNpc\t379\tArena\r\nItem\t2\t1\r\n";
-        let (text, kept, client_only, ep8_only) = merge_shops(ep8, client);
-        assert_eq!((kept, client_only, ep8_only), ([104].into(), 1, 1));
-        assert_eq!(text, "Npc\t104\tDarryl\t//\r\nSell\t1\r\nItem\t11\t1\r\nItem\t12\t1\r\n");
+        let m = merge_shops(ep8, client, &[50131].into());
+        assert_eq!((m.kept, m.client_only, m.ep8_only, m.shrine), ([104, 443].into(), 1, 1, 1), "443 : un élixir payé en charisme");
+        assert_eq!(m.text, "Npc\t104\tDarryl\t//\r\nSell\t1\r\nItem\t11\t1\r\nItem\t12\t1\r\nNpc\t443\t\t//\r\nItem\t50131\t1\r\n");
+        let items = "TID\tItemName\tNPC Charisma Price\tNPC Shrine Coin\r\n50131\tElixir\t1500\t0\r\n53000\tCoin\t0\t\r\n1836\tLetter\t\t75\r\n";
+        assert_eq!(shrine_items(items), [50131, 1836].into());
         let xml = "<UIBoss>\r\n\t<Boss TID=\"2073\" Category=\"Battlesquare\">\r\n\t\t<Name Text=\"Basilis\"/>\r\n\t</Boss>\r\n\t<Boss TID=\"5794\">\r\n\t</Boss>\r\n</UIBoss>";
         let (out, removed) = filter_boss_xml(xml, &[2073].into());
         assert_eq!(removed, vec![5794]);

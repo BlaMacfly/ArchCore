@@ -1887,7 +1887,8 @@ async fn import_all(
     }
 
     // ---------------------------------------------------------------- npctradelist (EP8) : boutiques communes
-    let (shops_text, shops, shops_client_only, shops_ep8_only) = ep8::merge_shops(&server.read("npctradelist.txt")?, &src.read("npctradeitemlist.txt")?);
+    let merged_shops = ep8::merge_shops(&server.read("npctradelist.txt")?, &src.read("npctradeitemlist.txt")?, &sets.shrine_items);
+    let shops = &merged_shops.kept;
     let sectors = terrain_sectors(db).await;
     let on_terrain = |x: f64, z: f64| {
         let s = |c: f64| ((c - crate::world::map::WORLD_START) / crate::world::map::SECTOR_SIZE).floor() as i64;
@@ -1925,7 +1926,7 @@ async fn import_all(
         // PNJ gardés par la fusion EP8, avec leurs groupes de Webzen, et objets à quêtes des tables EP8 : qui donne et
         // qui reprend chaque quête.
         let all_groups: std::collections::HashSet<u32> = groups.iter().map(|g| g.0).collect();
-        let rules = ep8::NpcRules { models: &sets.models, shops: &shops, quest_groups: &all_groups, on_terrain: &on_terrain, quest_events: webzen_npcs.as_ref() };
+        let rules = ep8::NpcRules { models: &sets.models, shops, quest_groups: &all_groups, on_terrain: &on_terrain, quest_events: webzen_npcs.as_ref() };
         let (npc_text, _) = ep8::merge_npcs(&server.read("npc.ini")?, &src.read("npc.ini")?, &rules);
         let on_npcs: std::collections::HashSet<u32> = parse_ini(&npc_text).iter().flat_map(|s| s.all("QuestGroupID")).filter_map(|g| g.trim().parse().ok()).collect();
         let (mut offered, mut returned) = (std::collections::HashSet::new(), std::collections::HashSet::new());
@@ -2058,7 +2059,7 @@ async fn import_all(
 
     // ---------------------------------------------------------------- npc.ini (fusion EP8 + client ; quêtes de Webzen)
     {
-        let rules = ep8::NpcRules { models: &sets.models, shops: &shops, quest_groups: &quest_groups, on_terrain: &on_terrain, quest_events: webzen_npcs.as_ref() };
+        let rules = ep8::NpcRules { models: &sets.models, shops, quest_groups: &quest_groups, on_terrain: &on_terrain, quest_events: webzen_npcs.as_ref() };
         let (text, st) = ep8::merge_npcs(&server.read("npc.ini")?, &src.read("npc.ini")?, &rules);
         let out: Vec<Vec<Value>> = parse_ini(&text)
             .iter()
@@ -2441,13 +2442,13 @@ async fn import_all(
         bilan.add("item_data", n, m.dropped, format!("{} objet(s) EP8 sans nom du client ; « NPC Arena Coin » non importée", m.ep8_only));
     }
 
-    // ---------------------------------------------------------------- npctradelist.txt (boutiques EP8 communes)
+    // ---------------------------------------------------------------- npctradelist.txt (boutiques EP8 communes, Shrines)
     {
         let mut out: Vec<Vec<Value>> = Vec::new();
         let mut template: Option<f64> = None;
         let mut idx = 0u32;
         let mut missing = 0;
-        for line in super::lines(&shops_text) {
+        for line in super::lines(&merged_shops.text) {
             let cells: Vec<&str> = line.split('\t').map(str::trim).collect();
             if cells[0] == "Npc" {
                 template = Some(js_number(cells.get(1).copied().unwrap_or(""), f64::NAN)).filter(|t| t.fract() == 0.0);
@@ -2465,8 +2466,15 @@ async fn import_all(
             }
         }
         let n = replace(db, "npc_trade_list", "INSERT INTO npc_trade_list (template_id,idx,tid,count) VALUES (?,?,?,?)", out).await?;
-        println!("✓ npc_trade_list : {n} ligne(s), {} boutique(s) ({shops_client_only} du client seul, {shops_ep8_only} de la table EP8 seule écartées)", shops.len());
-        bilan.add("npc_trade_list", shops.len(), shops_client_only + shops_ep8_only, format!("{n} articles ; {shops_client_only} client seul, {shops_ep8_only} EP8 seul ; {missing} article(s) hors EP8"));
+        let m = &merged_shops;
+        println!(
+            "✓ npc_trade_list : {n} ligne(s), {} boutique(s) dont {} des Shrines de la table EP8 seule ({} du client seul, {} de la table EP8 seule écartées)",
+            shops.len(),
+            m.shrine,
+            m.client_only,
+            m.ep8_only
+        );
+        bilan.add("npc_trade_list", shops.len(), m.client_only + m.ep8_only, format!("{n} articles ; {} des Shrines (EP8 seul) ; écartées : {} client seul, {} EP8 seul ; {missing} article(s) hors EP8", m.shrine, m.client_only, m.ep8_only));
     }
     Ok(())
 }

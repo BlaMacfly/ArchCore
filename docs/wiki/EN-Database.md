@@ -70,6 +70,7 @@ same name (`characterdatatable.txt`, `skillconst.txt`, `levelupexp.ini`…) prov
 | `skill_mastery` | `SkillMastery_High.txt`, `SkillMastery_Heroic.txt` | Mastery trees: key (template TID, 10000 + race for "10004;4"), skill, tree (1 high, 2 heroic), required skills `[[TID, level]…]` (ConditionA, B), levels in a template's class `class_points` `[[template TID, levels]…]` (ConditionC), total (ConditionD: levels in total, or heroic points) |
 | `product_category`, `product_compose`, `product_exp`, `product_gather`, `product_result_item` | `productcategory.txt`, `productcompose.txt`, `productexp.txt`, `productgather.txt`, `productresultitem.txt` | Production: skill of each category, 95 recipes (materials `[[TID, count]…]`, price, level, chance), levels 1 to 15, 760 monsters that can be gathered, items gathered per set and level (skill names resolved through `SKILLTEMPLATE.ini`) |
 | `npc_spawn` | `npc.ini` (merged with the EP8 table) | 557 NPCs: template, name, position, orientation, raw functions |
+| `npc_trade_list` | `npctradelist.txt` of the original server tables | Sale lists: template (the "Template" of the NPCs' function 9), rank, item, count; shops shared with the client's `npctradeitemlist.txt`, plus the 11 Shrine shop lists of the EP8 table only (items paid with charisma or Shrine Coins) |
 | `client_table` | other tables | Whole texts (row 0): `itemoptiontable.txt`, `itemruneattributetable.txt`, `ItemConvertTable.txt`, `itemlotterybox.txt`, `avatarset.ini`, `refineryrecipetable.txt`, `gachatypetemplate.ini`, `gachadroptable*.txt` (EP8 tables), `cashmall.txt` (Cash shop, server table), `RegionTemplate.ini`, `TeleportPoint.ini` (EP8, kept for `export-client-tables`), `optionnumdroprate.txt`, `socketnumdroprate.txt`; for the export, `SkillMastery_High.txt`, `SkillMastery_Heroic.txt` (files read by the import), and with `--webzen` `titledatatable.txt`, `titlestringtable.txt` (kept titles, texts in the client format) and `questtemplate.ini@<language>` (quest texts of each Webzen language, JSON TID → column → text) |
 | `monster_spawn` | original server tables (`spawndatatable.txt` + `spawninstancetable.txt`) | 12,802 spawn points, 36,960 creatures: template, level (the EP8 template's), count, respawn (`respawn_sec`–`respawn_max_sec` range for the `UIBoss.xml` bosses), position, radius, public name (`CharacterTemplatePublic.ini`) |
 | `map_segment` | original server `world/node_data` | 45,312 sectors: blocked ground and region per 400-unit segment |
@@ -123,7 +124,8 @@ written there by hand would be erased by the next import, and that data is not p
 content (fixes, added spawns, NPCs made with the editor…) therefore goes in the repository's **`content/`**
 folder, as `<YYYYMMDDHHMM>_<topic>.sql` files: `archcore import` applies them at the end, and `archcore content`
 applies them again on their own. Each file runs in a transaction (all or nothing), must be replayable and holds
-data only, targeted by TID or `stable_key` (see `content/README.md`).
+data only, targeted by TID or `stable_key` (see `content/README.md`). The Shrine shop is added to the "Event" NPCs of
+the four race towns (`npc_spawn`, function 9) by `content/202612081200_boutique_shrines.sql`.
 
 The **`import_run`** table records each source read (`client`, `relief` (terrain), `serveur` (server),
 `contenu` (content)): folder, file count, SHA-256 fingerprint (names and sizes; texts for the content), ArchCore

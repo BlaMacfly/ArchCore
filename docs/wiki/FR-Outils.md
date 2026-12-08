@@ -86,6 +86,17 @@ Le personnage (`sima` / `SimA` par défaut) reçoit 1000 pièces d'or et appara�
 puis les revend. Il modifie l'or, la position et l'inventaire du personnage : à lancer lui aussi
 contre un serveur de test.
 
+```bash
+ARCHCORE_CONF_DIR=config/test archcore sim shrineshop [compte] [mdp] [personnage]
+```
+
+Boutique des Shrines des PNJ « Event » (compte MJ, `gmtest` / `GmTest` par défaut ; monde importé avec la couche de
+contenu) : au <Cien> Event, 16 objets dans l'ordre (Lumen Karon et Xenon, armures Amento des Dragon Scions, élixirs) ;
+Lumen Karon refusé avec 119 Shrine Coins (résultat 11), acheté avec 120 en deux piles (240 000 points de charisme,
+piles retirées), Elixir of Accuracy acheté (charisme à 0 en base), un second refusé (résultat 10) ; au <Anchorville>
+Event, 34 objets dans l'ordre (listes 435, 436 et 443). Il fixe le charisme du personnage et retire ses Shrine Coins
+en base.
+
 ## Test de combat
 
 ```bash

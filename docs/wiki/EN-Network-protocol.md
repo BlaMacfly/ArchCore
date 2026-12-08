@@ -242,8 +242,16 @@ three prices, for every purchase, but sends no price: the server reads the templ
 (result **10**, "NPCTMSG_NotEnoughCharisma"), coins (**11**, "NPCTMSG_NotEnoughShrineCoin"), gold (3), room (4); then
 charisma, coins, gold and the item are saved together (character factors op 1, AGPMITEM op 2 or op 1 for the coin
 stacks). The tax and the murderer's doubling apply to gold only (ArchCore's choice). Archonia's currencies (Archonium
-Coin, Siege Token, Bloodmark, results 12 to 14) are ignored. No sale list of the data offers such items: the mechanism
-works as soon as a shop holds one.
+Coin, Siege Token, Bloodmark, results 12 to 14) are ignored.
+
+Lists (8 December 2026): only the original server tables have the Shrine shop lists (Lumen and Kaligo weapons, Amento
+armour, elixirs: shops 432 to 443 except 442), missing from Archonia's client and held by no NPC; the import keeps them.
+ArchCore gives them to the "Event" NPCs of the four race towns (content layer
+`content/202612081200_boutique_shrines.sql`): Anchorville (435, 436), Golundo (437, 438), Norine (439, 440), Cien (441
+and the Dragon Scion armour of 433), plus the elixirs (443); 432 (every weapon) and 434 (elixirs and Shrine potions)
+stay without a seller. Their function 9 chains several "Template" entries, opened in order, and "Race" keeps only the
+items that race can wear or use. The client only gets the first template (event data): no effect on ArchRust, to be
+checked with Archonia's client.
 
 ## Movement (type 0x40, AgpmOptimizedCharMove)
 

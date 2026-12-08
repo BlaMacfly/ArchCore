@@ -254,12 +254,12 @@
   siège, dans un Shrine en combat, dans la Battle Square, dans une région sans le bit 0x100 et en combat, réglages
   `Recall.*`) ; actions sociales (AGPMCHARACTER op 16, types 0 à 16, renvoyées au lanceur et à ses voisins, refus au
   mort, à cheval, sous métamorphose, `Social.MinIntervalMs`) ; boutique des Shrines (prix en charisme et en Shrine
-  Coins importés d'itemdatatable, quantité, codes 10 et 11 ; aucun PNJ des données n'en vend, mécanisme prêt) ; barre
-  de raccourcis gardée par le serveur (AgpmUIStatus : 50 cases à l'entrée, op 1 enregistrée, table
+  Coins importés d'itemdatatable, quantité, codes 10 et 11 ; listes de la table EP8 vendues depuis le 8 décembre 2026
+  par les PNJ « Event » des quatre villes de race, scénario `shrineshop`) ; barre de raccourcis gardée par le serveur (AgpmUIStatus : 50 cases à l'entrée, op 1 enregistrée, table
   `character_quickbelt`, compétences retrouvées par TID, objet consommé remplacé) ; retour à la sélection des
   personnages (AgpmReturnToLogin 0x2F : op 1 → op 5 avec une clé, op 6 au serveur de connexion, op 7 après la
   connexion). Validés au simulateur le 2 novembre 2026 (scénarios `recall`, `social`, `quickbelt`, `returnlogin`), à
-  confirmer en jeu ; reste à choisir quels PNJ tiennent la boutique des Shrines.
+  confirmer en jeu.
 - Titres de l'épisode 8 (AgpmTitle, type 0x60, structure brute) : 684 titres de `titledatatable.txt` importés (table
   `title_template` ; Expert Collector, Addict, Advanced, Researcher ; Defender of Chantra et Schola 1-3 derrière
   `Title.Schola`, Christmas Event et Schola 4/5 d'Archonia écartés), rangs de charisme (`charisma_title`). Listes et
@@ -469,7 +469,7 @@
 4. Compétences : renvoi de dégâts (contre-attaque), compétences des monstres, compétences de groupe et maîtrises
    validés au simulateur le 25 octobre 2026 ; partage des dégâts (Divine Protection, Martyr's Mark), purges
    (Antimagic, Cure, Disentangle…), défense ignorée (Lethal Attack, Stunner), points héroïques gagnés au niveau et
-   charisme (enregistré, dépensé par les compétences héroïques ; son gain attend le combat entre joueurs, `/charisma` en attendant)
+   charisme (enregistré, dépensé par les compétences héroïques et la boutique des Shrines ; gagné en combat entre joueurs, dans les Shrines et par `/charisma`)
    validés au simulateur le 26 octobre 2026 ; tout reste à confirmer en jeu. Critiques des compétences : le client ne les affiche pas, les compétences n'en font pas (7 décembre 2026).
 5. Conversion des objets (sockets, pierres d'esprit, renforcement) et dégâts élémentaires des coups normaux :
    validés au simulateur le 25 octobre 2026, à confirmer en jeu ; options des objets (tirage à la création,

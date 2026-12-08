@@ -128,8 +128,9 @@ pendant l'arrêt quitte aussitôt. Sans joueur, l'arrêt prend moins d'une secon
 
 Limites actuelles :
 
-- Les taux d'expérience, d'or et de butin s'appliquent ; ceux du butin unique, du charisme, du
-  prestige et le bonus de discussion sont gardés mais sans effet, faute des systèmes correspondants.
+- Les taux d'expérience, d'or, de butin et de charisme (gains en combat entre joueurs, dans les Shrines et par
+  `/charisma`) s'appliquent ; ceux du butin unique, du prestige et le bonus de discussion sont gardés mais sans
+  effet, faute des systèmes correspondants.
 - Les interdictions de discussion sont gardées en mémoire et disparaissent au redémarrage.
 - Avec `/create`, le dernier nombre à 1 lie l'objet à son personnage (7 décembre 2026, colonne
   `character_items.bound`) : il arrive dans une case à lui, jamais sur une pile, avec les drapeaux de liaison

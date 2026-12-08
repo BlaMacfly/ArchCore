@@ -19,10 +19,16 @@
 //! « NPCTMSG_NotEnoughCharisma »), pièces (11, « NPCTMSG_NotEnoughShrineCoin »), or (3), place (4) ; puis le charisme,
 //! les pièces, l'or et l'objet sont enregistrés ensemble. Ni la taxe ni le doublement du meurtrier ne portent sur le
 //! charisme et les pièces (choix d'ArchCore). Les monnaies d'Archonia (Archonium Coin, Siege Token, Bloodmark, résultats
-//! 12 à 14) sont ignorées. Aucune liste de vente des données ne propose de tels objets (le vendeur d'origine n'est pas
-//! connu) : le mécanisme sert dès qu'une boutique en contient.
+//! 12 à 14) sont ignorées.
+//!
+//! Listes de la boutique des Shrines : seules les tables du serveur d'origine les ont (armes Lumen et Kaligo, armures
+//! Amento, élixirs ; boutiques 432 à 443 sauf 442), sans aucun PNJ qui les tienne ; l'import les garde (`ep8.rs`). La
+//! couche de contenu (`content/202612081200_boutique_shrines.sql`) les confie aux PNJ « Event » des quatre villes de
+//! race (Anchorville, Golundo, Norine, Cien) : leur fonction 9 enchaîne plusieurs « Template » (listes dans l'ordre) et
+//! « Race » ne garde que les objets que la race peut porter ou utiliser (`shop_entries`). Le client ne reçoit que le
+//! premier modèle.
 
-use super::items::{alloc_shop_iid, item_add, item_count, item_remove, item_status, SHOP_GRID};
+use super::items::{alloc_shop_iid, item_add, item_count, item_remove, item_status, ItemCatalog, ShopEntry, SHOP_GRID};
 use super::npc_events::{in_range, range, resolve};
 use super::npcs::event_function;
 use super::{clamp_money, show_money, OpenShop, ShopItem, WorldCtx, WorldState, SAVE_MONEY};
@@ -117,6 +123,25 @@ pub async fn on_packet(ctx: &WorldCtx, st: &mut WorldState, sid: u32, p: &Packet
     Ok(())
 }
 
+/// Articles de la boutique d'un événement de PNJ : les listes de tous ses « Template », dans l'ordre (npc.ini n'en donne
+/// qu'une ; la couche de contenu en enchaîne plusieurs) ; avec « Race », seulement les objets que cette race peut porter
+/// ou utiliser (ceux sans restriction de race restent).
+pub fn shop_entries<'a>(catalog: &'a ItemCatalog, event: &super::npcs::NpcEvent) -> Vec<&'a ShopEntry> {
+    let race = event.param("Race").and_then(|v| v.trim().parse::<i64>().ok()).filter(|&r| r > 0);
+    let fits = |tid: u32| {
+        let Some(race) = race else { return true };
+        let Some(d) = catalog.get(tid) else { return false };
+        let admits = |races: &[i64]| races.is_empty() || races.contains(&race);
+        d.equip.as_ref().is_none_or(|e| admits(&e.races)) && d.use_restrict.as_ref().is_none_or(|u| admits(&u.races))
+    };
+    shop_templates(event).into_iter().flat_map(|t| catalog.shop(t).iter()).filter(|e| fits(e.tid)).collect()
+}
+
+/// Modèles de liste (« Template ») d'un événement de boutique, dans l'ordre.
+pub fn shop_templates(event: &super::npcs::NpcEvent) -> Vec<i64> {
+    event.params.iter().filter(|(k, _)| k == "Template").filter_map(|(_, v)| v.trim().parse().ok()).collect()
+}
+
 /// Grille de la boutique pour le n-ième objet.
 pub fn shop_grid(slot: i64) -> [i64; 3] {
     let (_, rows, cols) = SHOP_GRID;
@@ -157,13 +182,17 @@ pub fn open_remote(ctx: &WorldCtx, st: &mut WorldState, sid: u32, npc: &super::n
 
 /// Envoie la liste de la boutique de `npc` ; `remote_at` : ouverte à distance depuis cette position.
 fn send_shop(ctx: &WorldCtx, st: &mut WorldState, sid: u32, npc: &super::npcs::Npc, event: &super::npcs::NpcEvent, base: &Fields, remote_at: Option<(f64, f64)>) {
-    let template: i64 = event.param("Template").and_then(|v| v.trim().parse().ok()).unwrap_or(0);
+    let template = shop_templates(event).iter().map(i64::to_string).collect::<Vec<_>>().join("+");
+    let template = match event.param("Race") {
+        Some(r) => format!("{template}, race {}", r.trim()),
+        None => template,
+    };
     // Une boutique déjà ouverte est retirée du client avant d'en envoyer une nouvelle copie.
     close(st, sid);
     let player = st.players.get_mut(&sid).unwrap();
     let event_base = build_mini(&mini::EVENT_BASE, base);
     let mut items = Vec::new();
-    for entry in ctx.catalog.shop(template) {
+    for entry in shop_entries(&ctx.catalog, event) {
         let Some(data) = ctx.catalog.get(entry.tid) else { continue };
         let grid = shop_grid(items.len() as i64);
         if grid[0] >= SHOP_GRID.0 {
@@ -431,6 +460,30 @@ mod tests {
         assert_eq!(coin_plan(&[(1, 40)], 40), Some(vec![(1, 0)]));
         assert_eq!(coin_plan(&[(1, 40), (2, 60)], 0), Some(vec![]));
         assert_eq!(coin_plan(&[(1, 40)], 41), None);
+    }
+
+    #[test]
+    fn plusieurs_listes_et_race() {
+        use crate::world::items::EquipData;
+        use crate::world::npcs::NpcEvent;
+        let mut c = ItemCatalog::default();
+        let armour = |tid: u32, races: Vec<i64>| ItemData { equip: Some(EquipData { races, ..Default::default() }), ..item(tid, 0, 120_000, 60) };
+        // Karon (Dragon Scions), casques Amento des chevaliers (humains) et des Dragon Scions, élixir sans restriction.
+        for d in [armour(53114, vec![4]), armour(53201, vec![1]), armour(53246, vec![4]), item(50131, 0, 1500, 0)] {
+            c.items.insert(d.tid, d);
+        }
+        let entry = |tid: u32| ShopEntry { tid, count: 1 };
+        c.shops.insert(441, vec![entry(53114)]);
+        c.shops.insert(433, vec![entry(53201), entry(53246)]);
+        c.shops.insert(443, vec![entry(50131)]);
+        let event = |params: &[(&str, &str)]| NpcEvent { function: 9, event_id: 0, params: params.iter().map(|(k, v)| (k.to_string(), v.to_string())).collect() };
+        let tids = |e: &NpcEvent| shop_entries(&c, e).iter().map(|e| e.tid).collect::<Vec<_>>();
+        let cien = event(&[("NPCTradeStart", "0"), ("Template", "441"), ("Template", "433"), ("Template", "443"), ("Race", "4"), ("NPCTradeEnd", "0")]);
+        assert_eq!(tids(&cien), vec![53114, 53246, 50131], "listes dans l'ordre, casque des chevaliers retiré");
+        assert_eq!(shop_templates(&cien), vec![441, 433, 443]);
+        assert_eq!(tids(&event(&[("Template", "433")])), vec![53201, 53246], "sans « Race » : toute la liste");
+        assert_eq!(tids(&event(&[("Template", "433"), ("Race", "1")])), vec![53201]);
+        assert_eq!(tids(&event(&[("Template", "999")])), Vec::<u32>::new(), "liste inconnue : boutique vide");
     }
 
     #[test]

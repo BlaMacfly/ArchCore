@@ -248,11 +248,12 @@
   in a siege, in a Shrine during a battle, in the Battle Square, in a region without bit 0x100 and in combat, `Recall.*`
   settings); social actions (AGPMCHARACTER op 16, types 0 to 16, sent back to the player and to those around, refused
   when dead, mounted, transformed, `Social.MinIntervalMs`); Shrine shop (charisma and Shrine Coin prices imported from
-  itemdatatable, quantity, codes 10 and 11; no NPC of the data sells such items, the mechanism is ready); quick belt
+  itemdatatable, quantity, codes 10 and 11; EP8 table lists sold since 8 December 2026 by the "Event" NPCs of the four
+  race towns, `shrineshop` scenario); quick belt
   kept by the server (AgpmUIStatus: 50 slots on entry, op 1 saved, `character_quickbelt` table, skills found again by
   TID, used-up item replaced); return to character selection (AgpmReturnToLogin 0x2F: op 1 → op 5 with a key, op 6 to
   the login server, op 7 after logging in). Validated with the simulator on 2 November 2026 (`recall`, `social`,
-  `quickbelt`, `returnlogin` scenarios), to be confirmed in game; which NPCs run the Shrine shop is still to decide.
+  `quickbelt`, `returnlogin` scenarios), to be confirmed in game.
 - Episode 8 titles (AgpmTitle, type 0x60, raw structure): 684 titles of `titledatatable.txt` imported (`title_template`
   table; Expert Collector, Addict, Advanced, Researcher; Defender of Chantra and Schola 1-3 behind `Title.Schola`,
   Archonia's Christmas Event and Schola 4/5 left out), charisma ranks (`charisma_title`). Lists and active title pushed
@@ -450,7 +451,7 @@
 4. Skills: damage reflection (counter attack), monster skills, party skills and masteries validated with the
    simulator on 25 October 2026; damage sharing (Divine Protection, Martyr's Mark), dispels (Antimagic, Cure,
    Disentangle…), ignored defense (Lethal Attack, Stunner), heroic points earned with levels and charisma (saved, spent
-   by heroic skills; earning it waits for player-versus-player fights, `/charisma` meanwhile) validated with the simulator on
+   by heroic skills and the Shrine shop; earned in player-versus-player fights, in the Shrines and with `/charisma`) validated with the simulator on
    26 October 2026; all to be confirmed in game. Skill criticals: the client does not show them, skills do not crit (7 December 2026).
 5. Item conversion (sockets, spirit stones, reinforcement) and elemental damage on normal hits: checked with
    the simulator on 25 October 2026, still to confirm in game; item options (rolled on creation, effect on the

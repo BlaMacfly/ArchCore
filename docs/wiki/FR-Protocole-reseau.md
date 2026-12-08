@@ -245,8 +245,16 @@ serveur relit le modèle. Contrôles dans l'ordre : charisme (résultat **10**, 
 (**11**, « NPCTMSG_NotEnoughShrineCoin »), or (3), place (4) ; puis charisme, pièces, or et objet sont enregistrés
 ensemble (facteurs du personnage op 1, AGPMITEM op 2 ou op 1 des piles de pièces). La taxe et le doublement du
 meurtrier ne portent que sur l'or (choix d'ArchCore). Les monnaies d'Archonia (Archonium Coin, Siege Token,
-Bloodmark, résultats 12 à 14) sont ignorées. Aucune liste de vente des données ne propose ces objets : le mécanisme
-sert dès qu'une boutique en contient.
+Bloodmark, résultats 12 à 14) sont ignorées.
+
+Listes (8 décembre 2026) : seules les tables du serveur d'origine ont celles de la boutique des Shrines (armes Lumen
+et Kaligo, armures Amento, élixirs : boutiques 432 à 443 sauf 442), absentes du client d'Archonia et tenues par aucun
+PNJ ; l'import les garde. ArchCore les confie aux PNJ « Event » des quatre villes de race (couche de contenu
+`content/202612081200_boutique_shrines.sql`) : Anchorville (435, 436), Golundo (437, 438), Norine (439, 440), Cien
+(441 et les armures des Dragon Scions de 433), plus les élixirs (443) ; 432 (toutes les armes) et 434 (élixirs et
+potions de Shrine) restent sans vendeur. Leur fonction 9 enchaîne plusieurs « Template », ouverts dans l'ordre, et
+« Race » ne garde que les objets que cette race peut porter ou utiliser. Le client ne reçoit que le premier modèle
+(donnée de l'événement) : sans effet sur ArchRust, à vérifier avec le client d'Archonia.
 
 ## Déplacement (type 0x40, AgpmOptimizedCharMove)
 
