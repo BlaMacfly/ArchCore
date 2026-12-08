@@ -95,6 +95,18 @@ Accuracy bought (charisma at 0 in the database), a second one refused (result 10
 items in order (lists 435, 436 and 443). It sets the character's charisma and removes its Shrine Coins in the
 database.
 
+```bash
+ARCHCORE_CONF_DIR=config/test archcore sim levelreward [GM user] [pass] [GM] [user] [pass] [character]
+```
+
+Level-up rewards (`gmtest` / `GmTest` and `test2` / `Second` by default; world imported with
+`leveluprewardtable.txt`): the character goes back to level 1 with no item, mail or milestone, and a full inventory
+(125 Ordinary Letter Paper); on entry, milestone 1: Cash items in the Cash inventory (status 51), the others mailed by
+"ArchCore"; one slot freed, the dated socketed armour collected (sockets in field 6 of the conversion, expiry date and
+socketed TIDs in the database) then worn; with its date past in the database, it disappears on reconnection (op 1,
+message); `/level 10` then `/exp` up to level 20 give milestones 10 and 20; nothing is given again on reconnection. It
+changes the character's level, experience, items and mail.
+
 ## Combat test
 
 ```bash

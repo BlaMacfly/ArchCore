@@ -243,6 +243,14 @@
   level. Validated with the simulator on 1 November 2026 (`consumables` scenario), to be confirmed in game. Timed
   items counted down (`lifetime.rs`); Cash items in use resumed on entering the world and on resurrection (7 December
   2026, `character_items.in_use` column, `consumables` and `lifetime` scenarios).
+- Episode 8 level-up rewards (`leveluprewardtable.txt` of the server tables, 183 rows, 18 milestones from 1 to 99,
+  items by race and class): given by themselves on entering the world, on every level-up (combat, quests, `/exp`) and
+  by `/level`, each milestone only once (`character_level_reward` table); Cash items in the Cash inventory, the
+  overflow mailed by "ArchCore" when the inventory is full, milestone kept waiting if the mailbox is full too; dated
+  copies (expiry date from delivery, worn items included, removed on that date) and socketed ones as in the table;
+  `Rules.LevelUpReward` rule. Validated with the simulator on 8 December 2026 (`levelreward` scenario), to be
+  confirmed in game. Limits: the date is only checked in the inventory and on the character (an item left in the bank
+  expires on its next entry into the world); the client only shows the date of Cash items.
 - Small episode 8 systems: party recall (Summoning Orb, Bead of Summoning, usage 15: AGPMITEM op 4 to the caster,
   management op 15 to the members, op 16 accepts and teleports next to the caster, op 17 declines; refused when dead,
   in a siege, in a Shrine during a battle, in the Battle Square, in a region without bit 0x100 and in combat, `Recall.*`

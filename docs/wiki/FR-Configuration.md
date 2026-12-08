@@ -106,7 +106,8 @@ défaut, avec un avertissement dans le journal ; une clé inconnue (faute de fra
 | `Rules.Heroic` | `1` | Système héroïque (`heroic.rs`) : part héroïque des coups et des compétences (dégâts héroïques moins défense héroïque, résistance selon la classe de l'assaillant, 80 % au plus, contre un joueur seulement). Règle proposée |
 | `Rules.Ammunition` | `1` | Munitions (`ammo.rs`) : une flèche (194) ou un carreau (238) par coup à l'arc ou à l'arbalète, `cost_arrow` par compétence ; sans munition, résultat 2 / 3 ou refus 12 |
 | `Rules.WeaponRequirement` | `1` | Arme exigée par une compétence (`requirement.rs`, colonne `requirement`) : lancement refusé (action 8), passive sans effet |
-| `Rules.ItemLifetime` | `1` | Objets à durée (`lifetime.rs`) : temps de jeu (`RemainTime`) et date d'expiration (`ExpireTime`) des objets Cash décomptés ; à la fin, message 5 et objet consommé |
+| `Rules.ItemLifetime` | `1` | Objets à durée (`lifetime.rs`) : temps de jeu (`RemainTime`) et date d'expiration (`ExpireTime`) des objets Cash décomptés ; à la fin, message 5 et objet consommé ; exemplaires datés (récompenses de niveau) : date décomptée, objet porté compris, puis objet retiré avec un message système |
+| `Rules.LevelUpReward` | `1` | Récompenses de niveau (`level_reward.rs`) : objets de `leveluprewardtable.txt` remis à chaque palier atteint (1, 10, 20 … 99), à l'entrée en jeu pour les paliers manqués ; le surplus par courrier |
 | `Rules.LotteryKeys` | `1` | Boîte de loterie à `SubType` (or, argent, bronze, platine) : la clé de même `SubType` est exigée et consommée |
 | `Rules.DeathStrike` | `1` | Death Strike : mort instantanée d'un monstre ordinaire (ni boss, ni objet de siège), chance `death` de la passive |
 | `Rules.ForcedMove` | `1` | Déplacements forcés des compétences (`move_pos` : cible tirée au contact, ruée d'un monstre ; recul de Body Check) |

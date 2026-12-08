@@ -249,6 +249,14 @@
   simulateur le 1er novembre 2026 (scénario `consumables`), à confirmer en jeu. Objets à durée décomptés
   (`lifetime.rs`) ; objets Cash en cours d'utilisation repris à l'entrée en jeu et à la résurrection (7 décembre 2026,
   colonne `character_items.in_use`, scénarios `consumables` et `lifetime`).
+- Récompenses de niveau de l'épisode 8 (`leveluprewardtable.txt` des tables du serveur, 183 lignes, 18 paliers de 1 à
+  99, objets selon la race et la classe) : remises d'elles-mêmes à l'entrée en jeu, à chaque montée de niveau (combat,
+  quêtes, `/exp`) et par `/level`, chaque palier une seule fois (table `character_level_reward`) ; objets Cash dans
+  l'inventaire Cash, le surplus par courrier d'« ArchCore » quand l'inventaire est plein, palier en attente si la boîte
+  aux lettres l'est aussi ; exemplaires datés (date d'expiration dès la remise, objet porté compris, retiré à la date)
+  et sertis comme dans la table ; règle `Rules.LevelUpReward`. Validé au simulateur le 8 décembre 2026 (scénario
+  `levelreward`), à confirmer en jeu. Limites : la date n'est vérifiée que dans l'inventaire et sur le personnage (un
+  objet laissé à la banque expire à sa prochaine entrée en jeu) ; le client n'affiche la date que des objets Cash.
 - Petits systèmes de l'épisode 8 : rappel de groupe (Summoning Orb, Bead of Summoning, usage 15 : AGPMITEM op 4 au
   lanceur, gestion op 15 aux membres, op 16 accepte et téléporte près du lanceur, op 17 refuse ; refus au mort, en
   siège, dans un Shrine en combat, dans la Battle Square, dans une région sans le bit 0x100 et en combat, réglages

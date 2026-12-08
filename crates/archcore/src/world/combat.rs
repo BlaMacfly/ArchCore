@@ -887,9 +887,10 @@ pub(super) async fn reward(ctx: &WorldCtx, st: &mut WorldState, sid: u32, gain: 
     }
     send_system(st, sid, &format!("Vous gagnez {gain} point(s) d'expérience."));
     ctx.db.characters.exec("UPDATE characters SET level = ?, exp = ? WHERE id = ?", (level, exp, cid)).await?;
-    // Objectifs de titre de niveau (Advanced).
+    // Objectifs de titre de niveau (Advanced), récompenses des paliers atteints (level_reward.rs).
     if ups > 0 {
         super::titles::refresh(ctx, st, sid).await?;
+        super::level_reward::grant_pending(ctx, st, sid).await?;
     }
     Ok(())
 }
@@ -914,6 +915,7 @@ pub async fn set_level(ctx: &WorldCtx, st: &mut WorldState, sid: u32, level: i32
     send_around(st, sid, &build_packet(c, &Fields::new(c).with(0, CHARACTER_LEVEL_UP).with(1, cid)));
     ctx.db.characters.exec("UPDATE characters SET level = ?, exp = 0 WHERE id = ?", (level, cid)).await?;
     super::titles::refresh(ctx, st, sid).await?;
+    super::level_reward::grant_pending(ctx, st, sid).await?;
     Ok(())
 }
 

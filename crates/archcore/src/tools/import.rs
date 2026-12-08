@@ -1877,6 +1877,16 @@ async fn import_all(
         } else {
             println!("· cashmall.txt absent des tables du serveur : boutique Cash vide");
         }
+        // Récompenses de niveau (world/level_reward.rs) : table du serveur seule, objets EP8.
+        if server.exists("leveluprewardtable.txt") {
+            let text = server.read("leveluprewardtable.txt")?;
+            let (rewards, dropped) = crate::world::level_reward::LevelRewards::parse(&text, |tid| sets.items.contains(&tid));
+            store_text(db, "leveluprewardtable.txt", &text).await?;
+            println!("✓ leveluprewardtable : {} ligne(s), {} palier(s) ({dropped} hors EP8)", rewards.lines.len(), rewards.levels().len());
+            bilan.add("leveluprewardtable", rewards.lines.len(), dropped, "table du serveur ; objets EP8");
+        } else {
+            println!("· leveluprewardtable.txt absent des tables du serveur : pas de récompenses de niveau");
+        }
         bilan.add("ItemConvertTable", 1, 0, "table EP8 (lue par position)");
         let recipes = server.read("refineryrecipetable.txt")?;
         let ids = |text: &str| -> std::collections::HashSet<u32> { parse_tsv(text).1.iter().filter_map(|r| r.first()?.trim().parse().ok()).collect() };

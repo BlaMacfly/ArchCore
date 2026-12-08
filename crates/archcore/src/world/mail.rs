@@ -19,6 +19,9 @@
 //! ou soi-même, boîte pleine, pas de papier, pièce interdite (papiers 3601-3602, TID 4609 à 4623 comme le client),
 //! liée dès l'obtention (`BoundType` 1), de la boutique payante, hors de l'inventaire ; récupération refusée si
 //! l'inventaire est plein. Le client ne distingue que le succès (0) : un message système précise le refus.
+//! Courriers du serveur (récompenses de niveau qui ne tiennent pas dans l'inventaire, `level_reward.rs`) : expéditeur
+//! « ArchCore » sans personnage (`sender_id` NULL) ; leur pièce peut être un objet Cash, rangé à la récupération dans
+//! l'inventaire Cash, ou un exemplaire daté, qui garde sa date.
 //! En base : `mail`.
 
 use super::items::{convert_add, convert_of, item_add_of, item_count, item_remove, item_status, options_of, stored_status, InventoryItem, CONVERT_COLUMNS};
@@ -311,6 +314,39 @@ async fn write(ctx: &WorldCtx, st: &mut WorldState, sid: u32, mini_bytes: &[u8],
     Ok(())
 }
 
+/// Courrier du serveur (récompenses de niveau, `level_reward.rs`) au joueur `sid` : sans personnage expéditeur
+/// (`sender_id` NULL), pièce jointe déjà enregistrée au statut « courrier » pour lui ; délivré aussitôt s'il est en jeu.
+pub async fn send_from_server(ctx: &WorldCtx, st: &mut WorldState, sid: u32, sender: &str, subject: &str, body: &str, item: Option<Attachment>) -> anyhow::Result<()> {
+    let Some(cid) = st.players.get(&sid).map(|p| p.ch.id) else { return Ok(()) };
+    let (sender, subject, body) = (clip(sender, MAX_NAME), clip(subject, MAX_SUBJECT), clip(body, MAX_BODY));
+    let sent_at = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs() as u32).unwrap_or(0);
+    let id = ctx
+        .db
+        .characters
+        .exec(
+            "INSERT INTO mail (recipient_id, sender_id, sender_name, subject, body, sent_at, flags, item_id) VALUES (?, NULL, ?, ?, ?, ?, 0, ?)",
+            (cid, sender.clone(), subject.clone(), body.clone(), sent_at, item.as_ref().map(|i| i.iid)),
+        )
+        .await? as u32;
+    let mail = Mail { id, sender, subject, body, sent_at, flags: 0, item };
+    let p = st.players.get_mut(&sid).unwrap();
+    if p.in_game {
+        p.send(&schema::MAILBOX, fields(mail_op::ADD, cid).with(2, mail_mini(&mail, &p.ch.name)));
+    }
+    info!("[courrier] serveur → {} : « {} » (courrier {id})", p.ch.name, mail.subject);
+    p.mailbox.mails.push(mail);
+    Ok(())
+}
+
+/// Texte coupé à `max` octets, sans couper un caractère.
+fn clip(text: &str, max: usize) -> String {
+    let mut end = text.len().min(max);
+    while !text.is_char_boundary(end) {
+        end -= 1;
+    }
+    text[..end].to_string()
+}
+
 /// Op 2 : courrier ouvert, marqué lu.
 async fn read(ctx: &WorldCtx, st: &mut WorldState, sid: u32, id: u32) -> anyhow::Result<()> {
     let p = st.players.get_mut(&sid).unwrap();
@@ -343,7 +379,8 @@ async fn remove(ctx: &WorldCtx, st: &mut WorldState, sid: u32, id: u32) -> anyho
     Ok(())
 }
 
-/// Op 4 : pièce jointe rangée dans l'inventaire (première case libre).
+/// Op 4 : pièce jointe rangée dans l'inventaire (première case libre) ; un objet Cash (courrier du serveur) va dans
+/// l'inventaire Cash, et un exemplaire daté garde sa date (`lifetime.rs`).
 async fn save_item(ctx: &WorldCtx, st: &mut WorldState, sid: u32, id: u32) -> anyhow::Result<()> {
     let p = &st.players[&sid];
     let cid = p.ch.id;
@@ -351,37 +388,49 @@ async fn save_item(ctx: &WorldCtx, st: &mut WorldState, sid: u32, id: u32) -> an
         refuse(st, sid, mail_op::ITEM_SAVE, Some(id), mail_result::FAILED);
         return Ok(());
     };
-    let Some(grid) = p.inventory.free_slot() else {
+    let cash = ctx.catalog.is_cash(item.tid);
+    let place = if cash { super::items::free_in(&p.inventory.cash, super::items::CASH_INVENTORY, None) } else { p.inventory.free_slot() };
+    let Some(grid) = place else {
         refuse(st, sid, mail_op::ITEM_SAVE, Some(id), mail_result::INVENTORY_FULL);
         return Ok(());
     };
     let Some(row) = ctx
         .db
         .characters
-        .first(&format!("SELECT template_id, count, {CONVERT_COLUMNS} FROM character_items WHERE id = ? AND character_id = ? AND status = ?"), (item.iid, cid, stored_status::MAILBOX))
+        .first(
+            &format!("SELECT template_id, count, remain_ms, expire_at, {CONVERT_COLUMNS} FROM character_items WHERE id = ? AND character_id = ? AND status = ?"),
+            (item.iid, cid, stored_status::MAILBOX),
+        )
         .await?
     else {
         refuse(st, sid, mail_op::ITEM_SAVE, Some(id), mail_result::FAILED);
         return Ok(());
     };
+    let stored = if cash { stored_status::CASH_INVENTORY } else { stored_status::INVENTORY };
     ctx.db
         .characters
         .atomic(vec![
-            (
-                "UPDATE character_items SET status = ?, layer = ?, row_idx = ?, col_idx = ? WHERE id = ? AND character_id = ?",
-                (stored_status::INVENTORY, grid[0], grid[1], grid[2], item.iid, cid).into(),
-            ),
+            ("UPDATE character_items SET status = ?, layer = ?, row_idx = ?, col_idx = ? WHERE id = ? AND character_id = ?", (stored, grid[0], grid[1], grid[2], item.iid, cid).into()),
             ("UPDATE mail SET item_id = NULL, flags = flags | ? WHERE id = ? AND recipient_id = ?", (ITEM_SAVED, id, cid).into()),
         ])
         .await?;
     let taken = InventoryItem { iid: item.iid, tid: col(&row, "template_id"), count: col(&row, "count"), grid, conv: convert_of(&row), options: options_of(&row), durability: super::items::durability_of(&row) };
+    let life = super::lifetime::Life { remain_ms: col(&row, "remain_ms"), expire_at: col(&row, "expire_at") };
     let p = st.players.get_mut(&sid).unwrap();
     if let Some(m) = p.mailbox.mails.iter_mut().find(|m| m.id == id) {
         m.item = None;
         m.flags |= ITEM_SAVED;
     }
-    p.inventory.items.insert(taken.iid, taken.clone());
-    p.send_raw(item_add_of(&taken, cid, item_status::INVENTORY, Some(grid)));
+    if life.remain_ms != 0 || life.expire_at != 0 {
+        p.inventory.life.insert(taken.iid, life);
+    }
+    if cash {
+        p.inventory.cash.insert(taken.iid, taken.clone());
+        p.send_raw(super::items::item_add_with_cash(&taken, cid, item_status::CASH_INVENTORY, None, Some(super::lifetime::cash_mini_of(&p.inventory, taken.iid))));
+    } else {
+        p.inventory.items.insert(taken.iid, taken.clone());
+        p.send_raw(item_add_of(&taken, cid, item_status::INVENTORY, Some(grid)));
+    }
     if let Some(c) = convert_add(&taken, cid) {
         p.send_raw(c);
     }

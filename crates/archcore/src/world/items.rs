@@ -1171,6 +1171,31 @@ impl Inventory {
         Ok(())
     }
 
+    /// Sockets, TID sertis et date d'expiration d'un exemplaire neuf (récompenses de niveau, `level_reward.rs`) ; rend
+    /// l'objet à jour. Rien à enregistrer : l'objet tel quel.
+    pub async fn set_reward_state(&mut self, db: &Databases, iid: u32, conv: &super::convert::ItemConvert, expire_at: i64) -> anyhow::Result<Option<InventoryItem>> {
+        if conv.sockets > 0 || !conv.filled.is_empty() {
+            db.characters.exec("UPDATE character_items SET socket_count = ?, socket_tids = ? WHERE id = ?", (conv.sockets, conv.filled_column(), iid)).await?;
+            if let Some(i) = self.holder(iid).and_then(|m| m.get_mut(&iid)) {
+                i.conv.sockets = conv.sockets;
+                i.conv.filled = conv.filled.clone();
+            }
+        }
+        if expire_at > 0 {
+            db.characters.exec("UPDATE character_items SET expire_at = ? WHERE id = ?", (expire_at, iid)).await?;
+            self.life.insert(iid, super::lifetime::Life { remain_ms: 0, expire_at });
+        }
+        Ok(self.get_usable(iid).cloned())
+    }
+
+    /// Cases libres de l'inventaire.
+    pub fn free_slots(&self) -> usize {
+        let (l, r, c) = INVENTORY;
+        let inside = |g: &Grid| (0..l).contains(&g[0]) && (0..r).contains(&g[1]) && (0..c).contains(&g[2]);
+        let taken: BTreeSet<Grid> = self.items.values().map(|i| i.grid).filter(inside).collect();
+        (l * r * c) as usize - taken.len()
+    }
+
     /// Objet de l'inventaire posé sur cette case.
     pub fn at(&self, g: Grid) -> Option<&InventoryItem> {
         self.items.values().find(|i| i.grid == g)

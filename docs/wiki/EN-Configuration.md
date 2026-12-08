@@ -106,7 +106,8 @@ unknown key (typo) is reported.
 | `Rules.Heroic` | `1` | Heroic system (`heroic.rs`): heroic part of hits and skills (heroic damage minus heroic defense, resistance chosen by the attacker's class, 80 % at most, against a player only). Proposed rule |
 | `Rules.Ammunition` | `1` | Ammunition (`ammo.rs`): one arrow (194) or bolt (238) per hit with a bow or crossbow, `cost_arrow` per skill; without any, result 2 / 3 or refusal 12 |
 | `Rules.WeaponRequirement` | `1` | Weapon required by a skill (`requirement.rs`, `requirement` column): cast refused (action 8), passive without effect |
-| `Rules.ItemLifetime` | `1` | Timed items (`lifetime.rs`): play time (`RemainTime`) and expiry date (`ExpireTime`) of Cash items counted down; at the end, message 5 and the item is consumed |
+| `Rules.ItemLifetime` | `1` | Timed items (`lifetime.rs`): play time (`RemainTime`) and expiry date (`ExpireTime`) of Cash items counted down; at the end, message 5 and the item is consumed; dated copies (level-up rewards): date counted down, worn items included, then the item is removed with a system message |
+| `Rules.LevelUpReward` | `1` | Level-up rewards (`level_reward.rs`): items of `leveluprewardtable.txt` given at each milestone reached (1, 10, 20 … 99), on entering the world for missed milestones; the overflow by mail |
 | `Rules.LotteryKeys` | `1` | Lottery box with a `SubType` (gold, silver, bronze, platinum): the key of the same `SubType` is required and spent |
 | `Rules.DeathStrike` | `1` | Death Strike: instant death of an ordinary monster (neither boss nor siege object), the passive's `death` chance |
 | `Rules.ForcedMove` | `1` | Skill forced moves (`move_pos`: target pulled into contact, monster rush; Body Check knockback) |

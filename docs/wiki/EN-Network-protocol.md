@@ -1761,6 +1761,10 @@ included, and served at once when in game; 30 mails per mailbox; no expiry. Refu
 3601-3602, TIDs 4609 to 4623, like the client), 6 inventory full, 7 bound item (`BoundType` 1), 8 not in the
 inventory, 10 shop item (`Cash`), 11 deleting a mail whose item was not collected. Database: `mail`.
 
+Server mails (level-up rewards, `level_reward.rs`): sender "ArchCore" with no character (`sender_id` NULL), one
+stack per mail, op 0 at once when the recipient is in game. On collection, a Cash item goes to the Cash inventory (op
+0, status 51, Cash mini); a dated copy keeps its expiry date.
+
 ## Wear and repair (types 0x04 and 0x34, AgpmItem and AgpmEventItemRepair)
 
 An item's maximum durability is the `DUR` column of itemdatatable.txt (a value starting with `@` marks an
@@ -2305,7 +2309,7 @@ none of them, it only shows their inputs and outputs.
 | Required weapon (`requirement.rs`) | AGPMSKILL op 7 to the caster only | action type 8 ("This skill cannot be used with the equipped weapon") |
 | Forbidden targets (`target_restriction`) | AGPMSKILL op 7 to the caster only | action type 7 (invalid target) |
 | Death Strike | 0x41 | result 13, damage = the monster's remaining HP |
-| Timed items (`lifetime.rs`) | AGPMITEM op 0 and op 26, field 23; 0x44 op 0 | Cash mini: 0 in use (0, 1; 2 paused, not sent), 1 play time left (ms, i64), 2 expiry date (Unix seconds, u64); op 26 on first use, every minute of play time and at the end; end: system message code 5, item name in field 4, then op 2 or op 1 |
+| Timed items (`lifetime.rs`) | AGPMITEM op 0 and op 26, field 23; 0x44 op 0 | Cash mini: 0 in use (0, 1; 2 paused, not sent), 1 play time left (ms, i64), 2 expiry date (Unix seconds, u64); op 26 on first use, every minute of play time and at the end; end: system message code 5, item name in field 4, then op 2 or op 1; dated copy that is not Cash (level-up reward, worn included): on that date, op 1 and a system message |
 | Redemption | AGPMCHARACTER op 24 | server → dead player: field 1 dead player's CID, 3 caster's name, 13 caster's CID ("… wants to resurrect you"); client answer with op 24 (field 4 at 0: refused) or op 10: resurrection on the spot (op 1, action status 0) |
 | Level bonus | AGPMSKILL op 14 | field 1 = `skill_levelup` options + type 1 effects (Expert Skill…); types 2 and 4 counted by the server only |
 | Statuses | AGPMCHARACTER op 1, field 17 | special_status codes 26 to 33 (Archonia) mapped back to the EP8 value; 9 halt (0x80000000 + 0x100000000), 10 invisibility (0x200); `disturb` 1, 2, 8 → attack, movement, skill forbidden (client bits); 4 (items): server-only bit, never sent |

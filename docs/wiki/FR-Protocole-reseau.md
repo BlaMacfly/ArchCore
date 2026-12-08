@@ -1837,6 +1837,10 @@ destinataire inconnu, 3 boîte pleine, 4 pas de papier, 5 objet interdit (papier
 client), 6 inventaire plein, 7 objet lié (`BoundType` 1), 8 hors de l'inventaire, 10 objet de la boutique
 (`Cash`), 11 suppression d'un courrier dont la pièce n'est pas récupérée. En base : `mail`.
 
+Courriers du serveur (récompenses de niveau, `level_reward.rs`) : expéditeur « ArchCore » sans personnage
+(`sender_id` NULL), une pile par courrier, op 0 aussitôt si le destinataire est en jeu. À la récupération, une pièce
+Cash va dans l'inventaire Cash (op 0, statut 51, mini Cash) ; un exemplaire daté garde sa date d'expiration.
+
 ## Usure et réparation (types 0x04 et 0x34, AgpmItem et AgpmEventItemRepair)
 
 La durabilité maximale d'un objet est la colonne `DUR` d'itemdatatable.txt (une valeur commençant par `@` marque un
@@ -2401,7 +2405,7 @@ client n'en joue aucune, il n'en montre que les entrées et les sorties.
 | Arme exigée (`requirement.rs`) | AGPMSKILL op 7 au seul lanceur | type d'action 8 (« This skill cannot be used with the equipped weapon ») |
 | Cibles interdites (`target_restriction`) | AGPMSKILL op 7 au seul lanceur | type d'action 7 (cible invalide) |
 | Death Strike | 0x41 | résultat 13, dégâts = PV restants du monstre |
-| Objets à durée (`lifetime.rs`) | AGPMITEM op 0 et op 26, champ 23 ; 0x44 op 0 | mini Cash : 0 en cours d'utilisation (0, 1 ; 2 pause, non envoyé), 1 temps de jeu restant (ms, i64), 2 date d'expiration (secondes Unix, u64) ; op 26 à la première utilisation, chaque minute de temps de jeu et à la fin ; fin : message système code 5, nom de l'objet au champ 4, puis op 2 ou op 1 |
+| Objets à durée (`lifetime.rs`) | AGPMITEM op 0 et op 26, champ 23 ; 0x44 op 0 | mini Cash : 0 en cours d'utilisation (0, 1 ; 2 pause, non envoyé), 1 temps de jeu restant (ms, i64), 2 date d'expiration (secondes Unix, u64) ; op 26 à la première utilisation, chaque minute de temps de jeu et à la fin ; fin : message système code 5, nom de l'objet au champ 4, puis op 2 ou op 1 ; exemplaire daté qui n'est pas Cash (récompense de niveau, porté compris) : à la date, op 1 et message système |
 | Redemption | AGPMCHARACTER op 24 | serveur → mort : champ 1 CID du mort, 3 nom du lanceur, 13 CID du lanceur (« … wants to resurrect you ») ; réponse du client par l'op 24 (champ 4 à 0 : refus) ou l'op 10 : résurrection sur place (op 1, statut d'action 0) |
 | Bonus de niveau | AGPMSKILL op 14 | champ 1 = options `skill_levelup` + effets de type 1 (Expert Skill…) ; types 2 et 4 comptés au seul serveur |
 | États | AGPMCHARACTER op 1, champ 17 | codes de special_status 26 à 33 (Archonia) ramenés à la valeur EP8 ; 9 halte (0x80000000 + 0x100000000), 10 invisibilité (0x200) ; `disturb` 1, 2, 8 → attaque, déplacement, compétence interdits (bits du client) ; 4 (objets) : bit propre au serveur, jamais envoyé |

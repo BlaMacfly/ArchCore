@@ -17,6 +17,9 @@
 //!     exemplaire restant de la pile repart de zéro.
 //!   Restrictions : un objet en cours d'utilisation ou à date d'expiration ne s'échange pas.
 //! ```
+//! Exemplaires datés sans durée de modèle (récompenses de niveau, « Item_Expire », `level_reward.rs`) : date absolue
+//!   posée à la remise (`expire_at`), objet retiré quand l'horloge la passe, porté ou non (message système d'ArchCore) ;
+//!   pas d'op 26 (le client n'en a pas de durée).
 //! Règle proposée (le client affiche, sans minuterie : il ne retire rien lui-même) ; `Rules.ItemLifetime` (1). Sans objet :
 //! la pause (op 25, message 8 ; le client affiche « Toggled Off ») : ni colonne ni texte ne dit quand un objet s'y met ; et
 //! l'endurance du familier (op 29) : le client décode le paquet sans rien en ranger, sa jauge n'a pas de valeurs.
@@ -144,13 +147,14 @@ pub async fn step(ctx: &WorldCtx, st: &mut WorldState, now: Instant) -> anyhow::
         let mut saved = Vec::new();
         let iids: Vec<u32> = p.inventory.life.keys().copied().collect();
         for iid in iids {
-            let Some(tid) = p.inventory.get_usable(iid).map(|i| i.tid) else { continue };
-            let Some(span) = ctx.catalog.lifespans.get(&tid).copied() else { continue };
+            let worn = p.inventory.equipment.values().find(|i| i.iid == iid).map(|i| i.tid);
+            let Some(tid) = p.inventory.get_usable(iid).map(|i| i.tid).or(worn) else { continue };
             let in_use = p.inventory.in_use.contains(&iid);
             let life = p.inventory.life.get_mut(&iid).unwrap();
-            match span {
-                Lifespan::RealTime(_) if life.expire_at > 0 && unix >= life.expire_at => expired.push(iid),
-                Lifespan::PlayTime(_) if in_use && life.remain_ms > 0 => {
+            match ctx.catalog.lifespans.get(&tid).copied() {
+                // Exemplaire daté (récompense de niveau) : même règle que le temps réel, porté compris.
+                None | Some(Lifespan::RealTime(_)) if life.expire_at > 0 && unix >= life.expire_at => expired.push(iid),
+                Some(Lifespan::PlayTime(_)) if in_use && life.remain_ms > 0 => {
                     let before = life.remain_ms / 60_000;
                     life.remain_ms = (life.remain_ms - STEP.as_millis() as i64).max(0);
                     if life.remain_ms == 0 {
@@ -175,6 +179,12 @@ pub async fn step(ctx: &WorldCtx, st: &mut WorldState, now: Instant) -> anyhow::
 
 /// Fin de vie d'un exemplaire : effets retirés, op 26, message système 5, un exemplaire consommé.
 pub async fn expire(ctx: &WorldCtx, st: &mut WorldState, sid: u32, iid: u32) -> anyhow::Result<()> {
+    let Some(p) = st.players.get(&sid) else { return Ok(()) };
+    let worn = p.inventory.equipment.iter().find(|(_, i)| i.iid == iid).map(|(part, i)| (*part, i.tid));
+    let tid = worn.map(|w| w.1).or_else(|| p.inventory.get_usable(iid).map(|i| i.tid));
+    if worn.is_some() || tid.is_some_and(|t| !ctx.catalog.lifespans.contains_key(&t)) {
+        return expire_dated(ctx, st, sid, iid, worn.map(|w| w.0)).await;
+    }
     // Costume : ses pièces tombent avec lui (avatar.rs).
     super::avatar::take_off(st, sid, iid);
     let Some(p) = st.players.get_mut(&sid) else { return Ok(()) };
@@ -205,6 +215,34 @@ pub async fn expire(ctx: &WorldCtx, st: &mut WorldState, sid: u32, iid: u32) -> 
         super::equipment::refresh_factors(ctx, st, sid);
     }
     info!("[objet] {} : l'objet {name} ({iid}) arrive en fin de vie", st.players.get(&sid).map(|p| p.ch.name.as_str()).unwrap_or("?"));
+    Ok(())
+}
+
+/// Fin d'un exemplaire daté sans durée de modèle (récompense de niveau) : objet retiré, de l'équipement s'il est porté.
+async fn expire_dated(ctx: &WorldCtx, st: &mut WorldState, sid: u32, iid: u32, worn: Option<i64>) -> anyhow::Result<()> {
+    let Some(p) = st.players.get_mut(&sid) else { return Ok(()) };
+    let cid = p.ch.id;
+    let item = match worn {
+        Some(part) => {
+            let Some(item) = p.inventory.equipment.remove(&part) else { return Ok(()) };
+            p.inventory.life.remove(&iid);
+            ctx.db.characters.exec("DELETE FROM character_items WHERE id = ? AND character_id = ?", (iid, cid)).await?;
+            item
+        }
+        None => {
+            let Some(item) = p.inventory.get_usable(iid).cloned() else { return Ok(()) };
+            p.inventory.remove(&ctx.db, iid).await?;
+            item
+        }
+    };
+    p.send_raw(item_remove(iid, Some(cid)));
+    let name = ctx.catalog.get(item.tid).map(|d| d.name.clone()).unwrap_or_else(|| format!("objet {}", item.tid));
+    let who = p.ch.name.clone();
+    super::send_system(st, sid, &format!("L'objet {name} arrive à expiration et disparaît."));
+    if let Some(part) = worn {
+        super::equipment::taken_off(ctx, st, sid, &item, part);
+    }
+    info!("[objet] {who} : l'objet daté {name} ({iid}) arrive à expiration{}", if worn.is_some() { " (porté)" } else { "" });
     Ok(())
 }
 

@@ -816,10 +816,20 @@ Rules.WeaponRequirement = 1
 #    Rules.ItemLifetime
 #        Objets Cash à durée : temps de jeu (« RemainTime ») décompté pendant
 #        l'usage, date d'expiration (« ExpireTime ») qui court même hors ligne ;
-#        à la fin, l'effet tombe et l'objet est consommé.
+#        à la fin, l'effet tombe et l'objet est consommé. Aussi les objets
+#        datés des récompenses de niveau (« Item_Expire »), portés compris.
 #        Défaut : 1
 
 Rules.ItemLifetime = 1
+
+#    Rules.LevelUpReward
+#        Récompenses de niveau de l'épisode 8 (leveluprewardtable.txt) : à
+#        l'entrée en jeu et à chaque montée de niveau, les objets de chaque
+#        palier atteint (1, 10, 20, 30 … 99) et pas encore reçu, selon la race
+#        et la classe ; ce qui ne tient pas dans l'inventaire part par courrier.
+#        Défaut : 1
+
+Rules.LevelUpReward = 1
 
 #    Rules.LotteryKeys
 #        Boîte de loterie à « SubType » (or, argent, bronze, platine) : la clé de

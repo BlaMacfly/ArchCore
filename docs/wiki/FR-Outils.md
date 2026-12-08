@@ -97,6 +97,18 @@ piles retirées), Elixir of Accuracy acheté (charisme à 0 en base), un second 
 Event, 34 objets dans l'ordre (listes 435, 436 et 443). Il fixe le charisme du personnage et retire ses Shrine Coins
 en base.
 
+```bash
+ARCHCORE_CONF_DIR=config/test archcore sim levelreward [compte MJ] [mdp] [MJ] [compte] [mdp] [personnage]
+```
+
+Récompenses de niveau (`gmtest` / `GmTest` et `test2` / `Second` par défaut ; monde importé avec
+`leveluprewardtable.txt`) : le personnage repasse au niveau 1 sans objet, courrier ni palier, l'inventaire plein (125
+Ordinary Letter Paper) ; à l'entrée, palier 1 : objets Cash dans l'inventaire Cash (statut 51), les autres par
+courrier d'« ArchCore » ; une case libérée, l'armure datée et sertie récupérée (sockets au champ 6 de la conversion,
+date d'expiration et TID sertis en base) puis portée ; sa date passée en base, elle disparaît à la reconnexion (op 1,
+message) ; `/level 10` puis `/exp` jusqu'au niveau 20 donnent les paliers 10 et 20 ; rien n'est redonné à la
+reconnexion. Il modifie le niveau, l'expérience, les objets et le courrier du personnage.
+
 ## Test de combat
 
 ```bash

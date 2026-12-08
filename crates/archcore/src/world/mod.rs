@@ -68,6 +68,7 @@ pub mod heroic;
 pub mod items;
 pub mod item_info;
 pub mod avatar;
+pub mod level_reward;
 pub mod lifetime;
 pub mod lottery;
 pub mod itemset;
@@ -175,6 +176,8 @@ pub struct WorldCtx {
     pub gacha: gacha::GachaCatalog,
     /// Boutique Cash : onglets et produits (cashmall.txt).
     pub cash_mall: cashmall::CashMall,
+    /// Récompenses de niveau (leveluprewardtable.txt).
+    pub level_rewards: level_reward::LevelRewards,
     /// Production : récolte, recettes de cuisine et d'alchimie, niveaux (tables Product*.txt).
     pub product: product::ProductCatalog,
     /// Coiffures et visages proposés (charactercustomizelist.txt).
@@ -563,6 +566,8 @@ impl Connection for WorldConn {
                         consumables::resume_at_entry(ctx, &mut st, s.id(), Instant::now());
                         // Compensation retenue pour ce personnage à l'écran de sélection (compensation.rs).
                         compensation::on_enter(ctx, &mut st, s.id()).await?;
+                        // Récompenses des paliers de niveau atteints et pas encore reçus (level_reward.rs).
+                        level_reward::grant_pending(ctx, &mut st, s.id()).await?;
                     }
                     op => warn!("[world] #{} AGSMCHARMANAGER op {op} non géré", s.id()),
                 }
