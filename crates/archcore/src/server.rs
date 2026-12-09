@@ -79,6 +79,7 @@ pub async fn run(mode: &str) -> anyhow::Result<()> {
         let customize = crate::world::customize::CustomizeTable::load(&db).await;
         let shrines = crate::world::shrine::ShrineCatalog::load(&db).await;
         let bosses = crate::world::boss::BossCatalog::load(&db).await;
+        let boss_spawns = crate::world::boss_spawn::BossSpawns::load(&db).await;
         let skulls = crate::world::battlesquare::SkullTable::load(&db).await;
         let sieges = crate::world::siege::SiegeCatalog::load(&db).await;
         let titles = crate::world::titles::TitleCatalog::load(&db, config.world.title_schola).await;
@@ -90,7 +91,8 @@ pub async fn run(mode: &str) -> anyhow::Result<()> {
             }
             level_exp[level] = crate::db::col(&r, "exp");
         }
-        let monsters = crate::world::monsters::MonsterRegistry::load(&db, &translator, &map, config.world.monster_density, config.world.creature_speed).await?;
+        let mut monsters = crate::world::monsters::MonsterRegistry::load(&db, &translator, &map, config.world.monster_density, config.world.creature_speed).await?;
+        boss_spawns.on_start(&mut monsters, std::time::Instant::now());
         let siege = crate::world::siege::Sieges::load(&db, &sieges, &map, &monsters).await;
         let state = crate::world::WorldState {
             view_radius: config.world.view_radius,
@@ -105,7 +107,7 @@ pub async fn run(mode: &str) -> anyhow::Result<()> {
             ..Default::default()
         };
         let w = Arc::new(crate::world::World {
-            ctx: crate::world::WorldCtx { db: db.clone(), templates: templates.clone(), config: config.clone(), npcs, catalog, map, level_exp, loot, regions, skills, quests, locale, portals, bank_slot_prices, convert, options, recipes, gacha, cash_mall, level_rewards, product, customize, shrines, bosses, skulls, sieges, titles, view_radius: config.world.view_radius },
+            ctx: crate::world::WorldCtx { db: db.clone(), templates: templates.clone(), config: config.clone(), npcs, catalog, map, level_exp, loot, regions, skills, quests, locale, portals, bank_slot_prices, convert, options, recipes, gacha, cash_mall, level_rewards, boss_spawns, product, customize, shrines, bosses, skulls, sieges, titles, view_radius: config.world.view_radius },
             state: tokio::sync::Mutex::new(state),
         });
         crate::world::presence::spawn_autosave(w.clone());

@@ -287,6 +287,9 @@ pub struct RulesConfig {
     /// Récompenses de niveau (`world/level_reward.rs`) : objets de leveluprewardtable.txt à chaque palier atteint
     /// (`Rules.LevelUpReward`, 1).
     pub level_up_reward: bool,
+    /// Boss errants (`world/boss_spawn.rs`) : position tirée parmi celles de spawnbosstemplate.ini, première apparition
+    /// différée, annonce (`Rules.BossSpawn`, 1).
+    pub boss_spawn: bool,
     /// Death Strike (`world/skill_extra.rs`) : mort instantanée d'un monstre ordinaire (`Rules.DeathStrike`, 1).
     pub death_strike: bool,
     /// Clé exigée par une boîte de loterie (`world/lottery.rs`, `Rules.LotteryKeys`).
@@ -323,6 +326,7 @@ impl Default for RulesConfig {
             weapon_requirement: true,
             item_lifetime: true,
             level_up_reward: true,
+            boss_spawn: true,
             death_strike: true,
             lottery_keys: true,
             loot_level_gap: 11,
@@ -771,6 +775,7 @@ fn read_world(s: &Settings, cfg: &mut Config) {
         weapon_requirement: s.flag("Rules.WeaponRequirement", rd.weapon_requirement),
         item_lifetime: s.flag("Rules.ItemLifetime", rd.item_lifetime),
         level_up_reward: s.flag("Rules.LevelUpReward", rd.level_up_reward),
+        boss_spawn: s.flag("Rules.BossSpawn", rd.boss_spawn),
         death_strike: s.flag("Rules.DeathStrike", rd.death_strike),
         lottery_keys: s.flag("Rules.LotteryKeys", rd.lottery_keys),
         loot_level_gap: s.parse("Rules.LootLevelGap", rd.loot_level_gap).max(0),
@@ -1069,6 +1074,7 @@ pub fn to_values(cfg: &Config, which: Which) -> Vec<(String, String)> {
             put("Rules.WeaponRequirement", (r.weapon_requirement as i64).to_string());
             put("Rules.ItemLifetime", (r.item_lifetime as i64).to_string());
             put("Rules.LevelUpReward", (r.level_up_reward as i64).to_string());
+            put("Rules.BossSpawn", (r.boss_spawn as i64).to_string());
             put("Rules.DeathStrike", (r.death_strike as i64).to_string());
             put("Rules.LotteryKeys", (r.lottery_keys as i64).to_string());
             put("Rules.LootLevelGap", r.loot_level_gap.to_string());

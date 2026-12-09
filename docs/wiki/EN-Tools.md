@@ -107,6 +107,17 @@ socketed TIDs in the database) then worn; with its date past in the database, it
 message); `/level 10` then `/exp` up to level 20 give milestones 10 and 20; nothing is given again on reconnection. It
 changes the character's level, experience, items and mail.
 
+```bash
+ARCHCORE_CONF_DIR=config/test archcore sim bossspawn [GM user] [pass] [GM] [user] [pass] [character]
+```
+
+Roaming bosses (`gmtest` / `GmTest` and `sima` / `SimA` by default; world imported with `spawnbosstemplate.ini`): table
+kept (6 bosses, 41 positions) and the table's delays in `monster_spawn`; `/boss`: each boss waits within its delay or
+lives at a position of its table; `/boss spawn tiger`: announcement (type 10) to the GM and to SimA, boss alive at a
+position of the table; the GM (invincible) goes there and sees the Invader Tigerorus; a second `/boss spawn tiger`
+removes it from view (op 3) and announces it again; an unknown group and an unknown action are refused. The GM goes
+back to where it started, invincibility removed.
+
 ## Combat test
 
 ```bash

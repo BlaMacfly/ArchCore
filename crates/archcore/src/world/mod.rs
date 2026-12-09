@@ -47,6 +47,7 @@ pub mod auction;
 pub mod bank;
 pub mod battlesquare;
 pub mod boss;
+pub mod boss_spawn;
 pub mod buddy;
 pub mod casper;
 pub mod cashmall;
@@ -178,6 +179,8 @@ pub struct WorldCtx {
     pub cash_mall: cashmall::CashMall,
     /// Récompenses de niveau (leveluprewardtable.txt).
     pub level_rewards: level_reward::LevelRewards,
+    /// Boss errants de spawnbosstemplate.ini.
+    pub boss_spawns: boss_spawn::BossSpawns,
     /// Production : récolte, recettes de cuisine et d'alchimie, niveaux (tables Product*.txt).
     pub product: product::ProductCatalog,
     /// Coiffures et visages proposés (charactercustomizelist.txt).

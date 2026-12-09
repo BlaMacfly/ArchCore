@@ -2229,6 +2229,11 @@ Choix d'ArchCore : le classement est celui du dernier combat contre ce boss, tri
 ligne compte les victoires du joueur sur ce boss (table `character_boss_kill`, une par combattant au combat où il
 meurt). L'heure du serveur vient d'AgpmTimer champs 2 et 3.
 
+Boss errants (`boss_spawn.rs`, `spawnbosstemplate.ini`) : l'Invader Commander, l'Invader Captain et l'Invader Squad
+Captain sont aussi dans la fenêtre ; leur prochaine apparition (op 1) suit les délais de la table, y compris l'attente
+du démarrage. À l'apparition d'un boss errant, annonce AGPMCHATTING type 10 (`SYSTEM_LEVEL3`) à tous les joueurs en
+jeu : « nom est apparu : région. », nom du boss et de la région dans la langue de chacun.
+
 ## Guerres de siège (types 0x49, 0x50 et 0x61)
 
 **AgpmSiegeWar (0x49)**, drapeaux 2 : 0 op, 1 résultat (op 2) ou drapeau, 2 château (mini), 3 CID (refusé s'il n'est

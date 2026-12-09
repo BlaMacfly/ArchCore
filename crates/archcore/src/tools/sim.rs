@@ -71,6 +71,9 @@
 //!   archcore sim levelreward [MJ… perso…]                     récompenses de niveau, GmTest (MJ) + Second (test2) : palier 1 à l'entrée (Cash rangés,
 //!                                                             le reste par courrier), armure récupérée, portée puis expirée ; /level 10 et /exp
 //!                                                             (paliers 10 et 20) ; rien de plus à la reconnexion (level_reward.rs)
+//!   archcore sim bossspawn [MJ… perso…]                       boss errants, GmTest (MJ) + SimA : table et délais en base, /boss, /boss spawn tiger
+//!                                                             (annonce aux deux, position de la table, boss vu), seconde apparition forcée (op 3,
+//!                                                             annonce), refus (boss_spawn.rs)
 //!   archcore sim battlesquare [A… B…]                        Battle Square : superviseur Valiant (refus de niveau, voyage), codes 2 et 13, meurtre sans pénalité, crâne (battlesquare.rs)
 //!   archcore sim boss [compte] [mdp] [perso]                  fenêtre des boss : op 1 à l'entrée, heure du serveur (AgpmTimer 2-3), op 4 → op 3 + op 5, op 6 → op 5, op 7 contre Basilis (boss.rs)
 //!   archcore sim siege [A… B…]                               guerre de siège d'Inflame, GmTest (MJ, SimSiegeA) + SimA (SimSiegeB) : propriétaire, déclaration, commandant Garrison,
@@ -142,6 +145,7 @@ mod boss;
 mod shrine;
 mod shrine_shop;
 mod level_reward;
+mod boss_spawn;
 mod fixed_options;
 mod shutdown;
 mod follow;
@@ -273,6 +277,7 @@ pub async fn run(args: &[String]) -> anyhow::Result<()> {
         Some("gacha") => Box::pin(gacha::run(&a(1, "gmtest"), &a(2, "gmtest"), &a(3, "GmTest"))).await,
         Some("shrineshop") => Box::pin(shrine_shop::run(&a(1, "gmtest"), &a(2, "gmtest"), &a(3, "GmTest"))).await,
         Some("levelreward") => Box::pin(level_reward::run(&a(1, "gmtest"), &a(2, "gmtest"), &a(3, "GmTest"), &a(4, "test2"), &a(5, "test2"), &a(6, "Second"))).await,
+        Some("bossspawn") => Box::pin(boss_spawn::run(&a(1, "gmtest"), &a(2, "gmtest"), &a(3, "GmTest"), &a(4, "sima"), &a(5, "sima"), &a(6, "SimA"))).await,
         Some("cashmall") => Box::pin(cashmall::run(&a(1, "gmtest"), &a(2, "gmtest"), &a(3, "GmTest"))).await,
         Some("admin") => Box::pin(admin::run(&a(1, "gmtest"), &a(2, "gmtest"), &a(3, "GmTest"), &a(4, "sima"), &a(5, "sima"), &a(6, "SimA"))).await,
         Some("heroic") => Box::pin(competences::heroic(&a(1, "gmtest"), &a(2, "gmtest"), &a(3, "GmTest"))).await,
@@ -285,7 +290,7 @@ pub async fn run(args: &[String]) -> anyhow::Result<()> {
         Some("ammo") => Box::pin(rules::ammo(&a(1, "simarcher"), &a(2, "simarcher"), &a(3, "SimArcher"))).await,
         Some("lifetime") => Box::pin(rules::lifetime(&a(1, "gmtest"), &a(2, "gmtest"), &a(3, "GmTest"))).await,
         Some("deathstrike") => Box::pin(rules::death_strike(&a(1, "gmtest"), &a(2, "gmtest"), &a(3, "GmTest"))).await,
-        _ => anyhow::bail!("usage : archcore sim client|move|shop|addon|combat|equip|potion|scroll|patrol|bag|skill|effects|status|bank|portal|pvp|reconnect|lastrefine|product|gacha|cashmall|admin|guild|guildlead|guilddestroy|guildbattle|guildrelation|guildwarehouse|guildmark|guildstage|gm|buddy|mail|repair|ride|morph|evolution|auction|itemset|nature|summons|petbag|charging|itemlock|consumables|usables|chat|gold|channel|customize|wanted|shrine|shrineshop|levelreward|battlesquare|boss|siege|archlord|tax|title|cheat|recall|social|quickbelt|returnlogin|trade|party|quest|questobject|questgather|mobskill|counter|partyskill|mastery|shutdown [arguments]"),
+        _ => anyhow::bail!("usage : archcore sim client|move|shop|addon|combat|equip|potion|scroll|patrol|bag|skill|effects|status|bank|portal|pvp|reconnect|lastrefine|product|gacha|cashmall|admin|guild|guildlead|guilddestroy|guildbattle|guildrelation|guildwarehouse|guildmark|guildstage|gm|buddy|mail|repair|ride|morph|evolution|auction|itemset|nature|summons|petbag|charging|itemlock|consumables|usables|chat|gold|channel|customize|wanted|shrine|shrineshop|levelreward|bossspawn|battlesquare|boss|siege|archlord|tax|title|cheat|recall|social|quickbelt|returnlogin|trade|party|quest|questobject|questgather|mobskill|counter|partyskill|mastery|shutdown [arguments]"),
     }
 }
 

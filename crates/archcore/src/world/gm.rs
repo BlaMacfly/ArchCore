@@ -291,6 +291,7 @@ pub static COMMANDS: &[CommandDef] = &[
     CommandDef { name: "shrine", level: 3, args: Some(&["word?", "int?"]), usage: "/shrine [open|close <n>]" },
     CommandDef { name: "siege", level: 3, args: Some(&["word?", "word?", "word?"]), usage: "/siege [start <château> | end <château> | owner <château> <guilde ou -> | hp <château> <PV>]" },
     CommandDef { name: "tax", level: 3, args: Some(&["word?", "word?"]), usage: "/tax [pay [château]]" },
+    CommandDef { name: "boss", level: 2, args: Some(&["word?", "word?"]), usage: "/boss [spawn <groupe>]" },
     CommandDef { name: "simloot", level: 2, args: Some(&["int", "int", "float?", "float?"]), usage: "/simloot <TID du monstre> <nombre> [taux de butin] [taux d'or]" },
 ];
 
@@ -767,6 +768,15 @@ pub(super) async fn run(world: &Arc<World>, st: &mut WorldState, sid: u32, gm_le
             None => Ok(super::tax::describe(ctx, st, st.players.get(&sid).map_or(ctx.config.world.language.as_str(), |p| p.language.as_str()))),
             Some("pay") => super::tax::force_payout(ctx, st, a[1].name()).await?.map_err(GmError),
             Some(other) => err(format!("action inconnue : {other} (pay)")),
+        },
+        "boss" => match a[0].name() {
+            // Sans argument : état des boss errants ; « spawn » : apparition immédiate (boss_spawn.rs).
+            None => Ok(super::boss_spawn::describe(ctx, st, Instant::now())),
+            Some("spawn") => match a[1].name() {
+                Some(group) => super::boss_spawn::force(ctx, st, group, Instant::now()).map_err(GmError),
+                None => err("groupe attendu : /boss spawn <groupe>"),
+            },
+            Some(other) => err(format!("action inconnue : {other} (spawn)")),
         },
         "simloot" => {
             // Simulation de butin : le tirage de la mort d'un monstre (loot.rs), répété, sans rien créer. Taux du serveur

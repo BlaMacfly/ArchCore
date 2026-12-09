@@ -831,6 +831,17 @@ Rules.ItemLifetime = 1
 
 Rules.LevelUpReward = 1
 
+#    Rules.BossSpawn
+#        Boss errants de l'épisode 8 (spawnbosstemplate.ini : Invader Commander,
+#        Invader Captain, Invader Squad Captain, Invader Tigerorus, Vampire
+#        Prince, Sarkados) : à chaque apparition, une position de la table au
+#        hasard ; au démarrage, un délai avant la première apparition ; annonce
+#        à tous les joueurs. À 0, chaque boss reste à son point d'apparition et
+#        n'est pas annoncé (les délais de la table restent).
+#        Défaut : 1
+
+Rules.BossSpawn = 1
+
 #    Rules.LotteryKeys
 #        Boîte de loterie à « SubType » (or, argent, bronze, platine) : la clé de
 #        même « SubType » est exigée et consommée. À 0, toute boîte s'ouvre seule.

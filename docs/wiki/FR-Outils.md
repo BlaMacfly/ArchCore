@@ -109,6 +109,17 @@ date d'expiration et TID sertis en base) puis portée ; sa date passée en base,
 message) ; `/level 10` puis `/exp` jusqu'au niveau 20 donnent les paliers 10 et 20 ; rien n'est redonné à la
 reconnexion. Il modifie le niveau, l'expérience, les objets et le courrier du personnage.
 
+```bash
+ARCHCORE_CONF_DIR=config/test archcore sim bossspawn [compte MJ] [mdp] [MJ] [compte] [mdp] [personnage]
+```
+
+Boss errants (`gmtest` / `GmTest` et `sima` / `SimA` par défaut ; monde importé avec `spawnbosstemplate.ini`) : table
+gardée (6 boss, 41 positions) et délais de la table dans `monster_spawn` ; `/boss` : chaque boss attend dans son délai
+ou vit à une position de sa table ; `/boss spawn tiger` : annonce (type 10) au MJ et à SimA, boss en vie à une
+position de la table ; le MJ (invincible) s'y rend et voit l'Invader Tigerorus ; un second `/boss spawn tiger` le
+retire de la vue (op 3) et l'annonce de nouveau ; refus d'un groupe et d'une action inconnus. Le MJ revient à son point
+de départ, invincibilité retirée.
+
 ## Test de combat
 
 ```bash

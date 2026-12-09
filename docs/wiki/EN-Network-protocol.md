@@ -2138,6 +2138,11 @@ ArchCore's choices: the ranking is the last fight against that boss, sorted by d
 player's wins over that boss (`character_boss_kill` table, one per fighter of the fight in which it dies). The server
 time comes from AgpmTimer fields 2 and 3.
 
+Roaming bosses (`boss_spawn.rs`, `spawnbosstemplate.ini`): the Invader Commander, Invader Captain and Invader Squad
+Captain are also in the window; their next appearance (op 1) follows the table's delays, the start-up wait included.
+When a roaming boss appears, an AGPMCHATTING type 10 (`SYSTEM_LEVEL3`) announcement goes to every player in the world:
+"name est apparu : region.", boss and region names in each player's language.
+
 ## Siege wars (types 0x49, 0x50 and 0x61)
 
 **AgpmSiegeWar (0x49)**, 2-byte flags: 0 op, 1 result (op 2) or flag, 2 castle (mini), 3 CID (refused unless it is the

@@ -251,6 +251,14 @@
   `Rules.LevelUpReward` rule. Validated with the simulator on 8 December 2026 (`levelreward` scenario), to be
   confirmed in game. Limits: the date is only checked in the inventory and on the character (an item left in the bank
   expires on its next entry into the world); the client only shows the date of Cash items.
+- Episode 8 roaming bosses (`spawnbosstemplate.ini` of the server tables: Shinewood Invader Commander and Invader
+  Captain, Invader Squad Captain, Invader Tigerorus, Vampire Prince, Sarkados; 41 positions): on every appearance, a
+  position of the table picked at random; the table's delays (30 to 45 min, 90 to 120 min for the Invader Commander and
+  the Vampire Prince, instead of 10 s and 40 s for the Vampire Prince and Sarkados) written into `monster_spawn` by the
+  import; on start-up, a delay before the first appearance; announced to every player (type 10, boss and region names
+  in each player's language); `/boss` and `/boss spawn <group>` (GM 2); `Rules.BossSpawn` rule. Validated with the
+  simulator on 9 December 2026 (`bossspawn` scenario), to be confirmed in game. The original server only keeps the
+  table's structure: the announcement text and the delayed appearance are ArchCore's choices.
 - Small episode 8 systems: party recall (Summoning Orb, Bead of Summoning, usage 15: AGPMITEM op 4 to the caster,
   management op 15 to the members, op 16 accepts and teleports next to the caster, op 17 declines; refused when dead,
   in a siege, in a Shrine during a battle, in the Battle Square, in a region without bit 0x100 and in combat, `Recall.*`

@@ -962,11 +962,16 @@ fn life_step(ctx: &WorldCtx, st: &mut WorldState, now: Instant) {
                 m.hp = m.max_hp;
                 m.aggro.clear();
                 m.target = None;
-                let home = m.home;
+                // Boss errant (boss_spawn.rs) : nouvelle position tirée dans sa table.
+                let announce = super::boss_spawn::before_respawn(ctx, st, cid);
+                let Some(home) = st.monsters.get(cid).map(|m| m.home) else { continue };
                 st.monsters.relocate(cid, home);
                 st.monsters.walking.remove(&cid);
                 st.monsters.pending.remove(&cid);
                 respawn_view(ctx, st, cid);
+                if announce {
+                    super::boss_spawn::announce(ctx, st, cid);
+                }
                 if let Some(tid) = st.monsters.get(cid).map(|m| m.tid) {
                     super::boss::on_life_change(ctx, st, tid);
                 }

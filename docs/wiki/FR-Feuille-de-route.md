@@ -257,6 +257,14 @@
   et sertis comme dans la table ; règle `Rules.LevelUpReward`. Validé au simulateur le 8 décembre 2026 (scénario
   `levelreward`), à confirmer en jeu. Limites : la date n'est vérifiée que dans l'inventaire et sur le personnage (un
   objet laissé à la banque expire à sa prochaine entrée en jeu) ; le client n'affiche la date que des objets Cash.
+- Boss errants de l'épisode 8 (`spawnbosstemplate.ini` des tables du serveur : Invader Commander et Invader Captain de
+  Shinewood, Invader Squad Captain, Invader Tigerorus, Vampire Prince, Sarkados ; 41 positions) : à chaque apparition,
+  une position de la table au hasard ; délais de la table (30 à 45 min, 90 à 120 min pour l'Invader Commander et le
+  Vampire Prince, au lieu de 10 s et 40 s pour le Vampire Prince et Sarkados) écrits par l'import dans
+  `monster_spawn` ; au démarrage, un délai avant la première apparition ; annonce à tous les joueurs (type 10, nom du
+  boss et de la région dans la langue de chacun) ; `/boss` et `/boss spawn <groupe>` (MJ 2) ; règle `Rules.BossSpawn`.
+  Validé au simulateur le 9 décembre 2026 (scénario `bossspawn`), à confirmer en jeu. Le serveur d'origine ne garde
+  que la structure de la table : texte de l'annonce et apparition différée sont des choix d'ArchCore.
 - Petits systèmes de l'épisode 8 : rappel de groupe (Summoning Orb, Bead of Summoning, usage 15 : AGPMITEM op 4 au
   lanceur, gestion op 15 aux membres, op 16 accepte et téléporte près du lanceur, op 17 refuse ; refus au mort, en
   siège, dans un Shrine en combat, dans la Battle Square, dans une région sans le bit 0x100 et en combat, réglages

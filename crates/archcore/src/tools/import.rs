@@ -1532,6 +1532,10 @@ async fn import_spawns(db: &Databases, client: &Source, server: &Source, bilan: 
     // Délais des boss annoncés par la fenêtre des boss d'Archonia, à la place de ceux des tables du serveur.
     let periods: std::collections::HashMap<u32, (i64, i64)> =
         if client.exists("UIBoss.xml") { parse_boss_periods(&client.read("UIBoss.xml")?).into_iter().map(|(t, a, b)| (t, (a, b))).collect() } else { Default::default() };
+    // Boss errants (world/boss_spawn.rs) : délais de spawnbosstemplate.ini (EP8), à la place des deux précédents.
+    let boss_text = if server.exists(crate::world::boss_spawn::TABLE) { Some(server.read(crate::world::boss_spawn::TABLE)?) } else { None };
+    let boss_templates = boss_text.as_deref().map(crate::world::boss_spawn::parse).unwrap_or_default();
+    let mut roaming = 0;
     let (mut relevelled, mut timed) = (0, 0);
     let monsters: i64 = rows.iter().map(|r| r.count).sum();
     let out: Vec<Vec<Value>> = rows
@@ -1540,8 +1544,10 @@ async fn import_spawns(db: &Databases, client: &Source, server: &Source, bilan: 
             let display: String = public.get(&r.tid).cloned().unwrap_or_default().chars().take(96).collect();
             let level = levels.get(&r.tid).copied().unwrap_or(r.level);
             relevelled += (level != r.level) as usize;
-            let (respawn, respawn_max) = periods.get(&r.tid).copied().unwrap_or((r.respawn_sec, 0));
-            timed += periods.contains_key(&r.tid) as usize;
+            let boss = boss_templates.iter().find(|t| t.group == r.group).map(|t| (t.min_sec, t.max_sec));
+            let (respawn, respawn_max) = boss.or_else(|| periods.get(&r.tid).copied()).unwrap_or((r.respawn_sec, 0));
+            roaming += boss.is_some() as usize;
+            timed += (boss.is_none() && periods.contains_key(&r.tid)) as usize;
             vec![
                 v(r.id), v(r.key.clone()), v(r.group.clone()), v(r.name.clone()), v(r.tid), v(display), v(level), v(r.count), v(r.max_count),
                 v(respawn), v(respawn_max), v(r.rate), v(r.ai_tid), v(r.siege_war), v(r.is_boss),
@@ -1559,6 +1565,15 @@ async fn import_spawns(db: &Databases, client: &Source, server: &Source, bilan: 
     println!("✓ monster_spawn : {n} point(s), {monsters} monstre(s) ; {missing} ligne(s) sans position ignorée(s)");
     println!("  niveau du modèle EP8 sur {relevelled} point(s) ; délai de la fenêtre des boss (UIBoss.xml) sur {timed} point(s)");
     bilan.add("monster_spawn", n, missing, format!("écartées : lignes sans position ; niveau du modèle EP8 sur {relevelled} point(s)"));
+    match boss_text {
+        Some(text) => {
+            store_text(db, crate::world::boss_spawn::TABLE, &text).await?;
+            let positions: usize = boss_templates.iter().map(|t| t.positions.len()).sum();
+            println!("✓ spawnbosstemplate : {} boss errant(s), {positions} position(s) ; délais de la table sur {roaming} point(s)", boss_templates.len());
+            bilan.add("spawnbosstemplate", boss_templates.len(), 0, "table du serveur ; positions et délais des boss errants");
+        }
+        None => println!("· {} absent des tables du serveur : boss errants à leur seul point d'apparition", crate::world::boss_spawn::TABLE),
+    }
     Ok(())
 }
 
