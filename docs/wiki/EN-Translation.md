@@ -114,9 +114,15 @@ page).
 ### Webzen texts a language lacks
 
 The Webzen client (`--webzen` import, [[Tools|EN-Tools]] page) did not translate everything: 275 quests of the Dragon
-Scion chain (TIDs 4232 to 4584) only exist in Korean (or partly in French in the `fr/` folder), English dialogs were
-left as is in the Spanish and Portuguese folders, and 2,094 of the 2,768 titles only have an English description
-(Archonia's client only translates the 674 titles it shares with Webzen, and none in Portuguese). ArchCore keeps a
+Scion chain (TIDs 4232 to 4584) only exist in Korean (or partly in French in the `fr/` folder), quest texts were left
+in English in the four language folders, and 2,094 of the 2,768 titles only have an English description
+(Archonia's client only translates the 674 titles it shares with Webzen, and none in Portuguese).
+Quest texts left in English come in two kinds: identical to the English (quest names, dialogs, summaries: 2,904 in
+French, 2,703 in German, 8,349 in Spanish, 8,255 in Portuguese, translated by ArchCore on 9 December 2026), or English
+variants (in quotes, a few words changed: about 5,500 dialogs in each of the Spanish and Portuguese folders, 4 in
+French and German). The import recognizes these variants by their English function words (`webzen::looks_english`:
+at least two, and three times more than the language's function words) and does not take them as translations;
+their translation is still to be done, players see the English until then. ArchCore keeps a
 translation of them **outside the repository** (game data), one file per language, loaded by the import:
 
 ```bash

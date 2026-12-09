@@ -446,8 +446,11 @@
    `archcore-traduction`, migration `202611101000`, jamais à la place d'un texte existant) : 275 quêtes Dragon Scion
    restées en coréen (en, fr, de, es, pt-BR), dialogues anglais des dossiers fr/de/es/pt de Webzen restés en coréen ou
    abîmés, descriptions des 2 094 titres sans traduction (fr, de, es, ja, zh-CN ; pt-BR pour les 2 768) ; export
-   pour ArchRust. Restent : les textes anglais que Webzen a laissés tels quels dans ses dossiers de langue (environ
-   1 300 dialogues en fr et en de, 3 100 dialogues et 2 800 résumés en es et en pt-BR), les quêtes en japonais et en chinois, un dossier `ini_pt` pour ArchRust.
+   pour ArchRust. Textes anglais que Webzen a laissés tels quels dans ses dossiers de langue (noms de quêtes, dialogues,
+   résumés) traduits le 9 décembre 2026 : 2 904 textes en fr, 2 703 en de, 8 349 en es, 8 255 en pt-BR ; l'import
+   reconnaît aussi les textes restés en anglais sous une autre forme (`webzen::looks_english` : guillemets, mots
+   changés) et les laisse à la traduction d'ArchCore. Restent : ces dialogues-là, environ 5 450 en es et autant en
+   pt-BR, les quêtes en japonais et en chinois, un dossier `ini_pt` pour ArchRust.
 
 0000. Protocole de Webzen (9 novembre 2026) : schémas et ops comparés module par module entre le client officiel de
    Webzen, Archonia, ArchCore et ArchRust (AgpmItem et AgpmSkill relevés ; écarts dans

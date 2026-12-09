@@ -20,7 +20,9 @@
 //!   Maîtrises : skillmastery_high.txt et skillmastery_heroic.txt (conditions et TID d'origine, un seul arbre
 //!        héroïque par classe).
 //!   Textes des dossiers de langue : une cellule qui se lit en coréen (CP949 valide, syllabes hangûl) est du
-//!        coréen resté tel quel ; sinon Windows-1252.
+//!        coréen resté tel quel ; sinon Windows-1252. Une cellule de quête restée en anglais (`looks_english` :
+//!        environ 5 500 dialogues des dossiers esp/ et portu/) n'est pas une traduction : la traduction d'ArchCore
+//!        (`--traductions`) peut la remplacer.
 //! ```
 
 use super::ep8::{self, Ep8Sets};
@@ -160,20 +162,63 @@ pub fn quest_data(values: &Table, texts: &Table, tid: u32) -> (String, serde_jso
     (name, serde_json::Value::Object(o))
 }
 
-/// Textes d'une langue qui diffèrent des textes de base (`base` : TID → colonne → texte) et ne sont pas restés en
-/// coréen : TID → colonne → texte.
-pub fn language_texts(lang: &Table, base: &BTreeMap<u32, serde_json::Value>) -> BTreeMap<u32, BTreeMap<String, String>> {
+/// Mots-outils anglais, pour reconnaître un texte resté en anglais dans un dossier de langue.
+const ENGLISH_WORDS: [&str; 42] = [
+    "the", "you", "your", "and", "is", "are", "have", "has", "will", "this", "that", "with", "for", "it", "my", "me", "i", "be", "was",
+    "what", "please", "can", "don't", "i'm", "it's", "you're", "we", "our", "they", "them", "their", "there", "here", "would",
+    "should", "could", "been", "not", "but", "if", "then", "about",
+];
+
+/// Mots-outils d'une langue de Webzen (sans ceux qui s'écrivent aussi en anglais : « me », « no », « a », « do »…).
+fn own_words(code: &str) -> &'static [&'static str] {
+    match code {
+        "fr" => &["le", "la", "les", "vous", "et", "des", "du", "un", "une", "est", "que", "qui", "pour", "dans", "ne", "pas", "je", "nous", "il", "elle", "ce", "sur", "avec", "au", "aux", "votre", "vos", "mon"],
+        "de" => &["der", "das", "und", "ihr", "euch", "euer", "eure", "ist", "nicht", "ich", "ein", "eine", "zu", "den", "dem", "mit", "von", "auf", "es", "sie", "wir", "für", "sich", "auch"],
+        "es" => &["el", "la", "los", "las", "y", "que", "es", "de", "del", "un", "una", "en", "por", "para", "con", "te", "tu", "yo", "se", "lo", "su", "al"],
+        "pt-BR" => &["o", "os", "e", "que", "é", "de", "da", "dos", "das", "um", "uma", "em", "por", "para", "com", "não", "você", "eu", "se", "seu", "sua", "ao"],
+        _ => &[],
+    }
+}
+
+/// Texte d'un dossier de langue (`code` de la table `language`) resté en anglais : au moins deux mots-outils anglais, et
+/// au moins trois fois plus que de mots-outils de la langue. Webzen a laissé ainsi environ 5 500 dialogues dans ses
+/// dossiers espagnol et portugais, souvent une variante de l'anglais de base (entre guillemets, quelques mots changés).
+pub fn looks_english(text: &str, code: &str) -> bool {
+    let own = own_words(code);
+    if own.is_empty() {
+        return false;
+    }
+    let (mut en, mut tg) = (0usize, 0usize);
+    for w in text.split(|c: char| !(c.is_alphabetic() || c == '\'')).map(|w| w.trim_matches('\'').to_lowercase()) {
+        if ENGLISH_WORDS.contains(&w.as_str()) {
+            en += 1;
+        } else if own.contains(&w.as_str()) {
+            tg += 1;
+        }
+    }
+    en >= 2 && en >= 3 * tg
+}
+
+/// Textes d'une langue (`code` de la table `language`) qui diffèrent des textes de base (`base` : TID → colonne →
+/// texte) et ne sont restés ni en coréen ni en anglais : (TID → colonne → texte, cellules restées en anglais écartées).
+pub fn language_texts(lang: &Table, base: &BTreeMap<u32, serde_json::Value>, code: &str) -> (BTreeMap<u32, BTreeMap<String, String>>, usize) {
     let mut out: BTreeMap<u32, BTreeMap<String, String>> = BTreeMap::new();
+    let mut english = 0;
     for (tid, data) in base {
         let Some(row) = lang.rows.get(tid) else { continue };
         for (i, h) in lang.header.iter().enumerate().filter(|(_, h)| is_quest_text(h)) {
             let Some(t) = row.get(i).map(|c| c.trim()).filter(|c| !c.is_empty() && !has_hangul(c)) else { continue };
-            if data.get(h).and_then(|v| v.as_str()) != Some(t) {
-                out.entry(*tid).or_default().insert(h.clone(), t.to_string());
+            if data.get(h).and_then(|v| v.as_str()) == Some(t) {
+                continue;
             }
+            if looks_english(t, code) {
+                english += 1;
+                continue;
+            }
+            out.entry(*tid).or_default().insert(h.clone(), t.to_string());
         }
     }
-    out
+    (out, english)
 }
 
 /// Choix des quêtes : gardées et écartées (TID → raison).
@@ -415,9 +460,30 @@ mod tests {
         assert_eq!((name.as_str(), data["Gift_Exp"].as_str(), data["Complete_MonsterA_Tid"].as_str()), ("The Human Village", Some("10"), Some("450")), "texte anglais, valeurs de fr/");
         assert_eq!(quest_data(&t, &en, 3).0, "L'ancre perdue", "pas en anglais : texte de fr/");
         let base: BTreeMap<u32, serde_json::Value> = [2, 7].iter().map(|tid| (*tid, quest_data(&t, &en, *tid).1)).collect();
-        let fr = language_texts(&t, &base);
+        let (fr, english) = language_texts(&t, &base, "fr");
         assert_eq!(fr[&2]["QuestName"], "Le Village humain");
         assert!(!fr.contains_key(&7), "coréen : pas une traduction");
+        assert_eq!(english, 0);
+    }
+
+    #[test]
+    fn textes_restes_en_anglais() {
+        // Variante de l'anglais laissée dans le dossier espagnol (guillemets, mots changés).
+        assert!(looks_english("\"Did you deliver a Lily Bouquet okay? Thank you. From Mr. Calaren to me?\"", "es"));
+        assert!(looks_english("1. Find the Water Bottle at the rock near Elemental Waterfall.", "fr"));
+        assert!(looks_english("Um, give me the weapon. I need a second to concentrate.", "pt-BR"));
+        // Traductions qui citent des noms anglais.
+        assert!(!looks_english("1. Besiegt die Queen of the Dead in The Asylum und findet ihren Tooth.", "de"));
+        assert!(!looks_english("Ne vous laissez pas distraire : allez à <HFFFA7272>Village of Seethe<HFFFFFFFF> et tuez <HFFFA7272>Sparta<HFFFFFFFF>.", "fr"));
+        assert!(!looks_english("Lleva esta <HFFFA7272>Letter<HFFFFFFFF> al Elder Spuknik de Cien. Es para ti.", "es"));
+        assert!(!looks_english("Que o grande Mightthesis guie você....", "pt-BR"));
+        // Titre court, anglais lui-même, langue sans liste : jamais écarté.
+        assert!(!looks_english("The Letter", "fr"));
+        assert!(!looks_english("Did you deliver it? Thank you.", "en"));
+        let t = Table::parse(b"Tid\tQuestName\tDialogue_Start\r\n2\tLa carta\t\"Did you deliver the Letter? Thank you, it is here.\"\r\n", "Tid", false);
+        let base: BTreeMap<u32, serde_json::Value> = [(2, serde_json::json!({"QuestName": "The Letter", "Dialogue_Start": "Did you deliver the Letter? Thank you."}))].into();
+        let (es, english) = language_texts(&t, &base, "es");
+        assert_eq!((es[&2].get("QuestName").map(String::as_str), es[&2].get("Dialogue_Start"), english), (Some("La carta"), None, 1));
     }
 
     #[test]

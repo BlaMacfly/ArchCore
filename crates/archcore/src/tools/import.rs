@@ -2016,15 +2016,17 @@ async fn import_all(
         };
         let mut texts: Vec<(String, u32, String, String)> = Vec::new();
         let mut webzen_texts: HashMap<&str, std::collections::BTreeMap<u32, std::collections::BTreeMap<String, String>>> = HashMap::new();
+        let mut english_left = 0;
         for (folder, code, _) in webzen::LANGUAGES {
             let file = format!("{folder}/questtemplate.ini");
             if !w.exists(&file) {
                 continue;
             }
-            let lang = webzen::language_texts(&webzen::Table::parse(&w.bytes(&file)?, "Tid", true), &base);
+            let (lang, english) = webzen::language_texts(&webzen::Table::parse(&w.bytes(&file)?, "Tid", true), &base, code);
             texts.extend(localized(&lang, code));
             store_text(db, &format!("questtemplate.ini@{code}"), &serde_json::to_string(&lang)?).await?;
-            println!("  · {code} : {} quête(s) traduite(s)", lang.len());
+            println!("  · {code} : {} quête(s) traduite(s), {english} texte(s) resté(s) en anglais écarté(s)", lang.len());
+            english_left += english;
             webzen_texts.insert(code, lang);
         }
         // Traductions d'ArchCore (`--traductions`) : cellules que la langue n'a pas, texte d'origine inchangé. Anglais :
@@ -2060,7 +2062,7 @@ async fn import_all(
             tx.exec_batch("INSERT INTO localized_text (kind,ref_id,lang,text,source) VALUES (?,?,?,?,?) ON DUPLICATE KEY UPDATE kind = kind", rows).await?;
         }
         tx.commit().await?;
-        bilan.add("localized_text (quêtes)", texts.len(), 0, "Webzen : fr, de, es, pt-BR (textes restés en coréen écartés)");
+        bilan.add("localized_text (quêtes)", texts.len(), english_left, "Webzen : fr, de, es, pt-BR (textes restés en coréen ou en anglais écartés)");
         if traductions.is_some() {
             bilan.add("localized_text (traductions)", translated.len(), 0, "ArchCore : noms et dialogues de départ que la langue n'a pas");
         }

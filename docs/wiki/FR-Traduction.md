@@ -115,9 +115,15 @@ Le serveur relit les tables au démarrage. Vérification sans le jeu : `archcore
 ### Textes de Webzen qu'une langue n'a pas
 
 Le client de Webzen (import `--webzen`, page [[Outils|FR-Outils]]) n'a pas tout traduit : 275 quêtes de la chaîne
-Dragon Scion (TID 4232 à 4584) n'existent qu'en coréen (ou en partie en français dans le dossier `fr/`), des dialogues
-anglais sont restés tels quels dans les dossiers espagnol et portugais, et 2 094 des 2 768 titres n'ont de description
+Dragon Scion (TID 4232 à 4584) n'existent qu'en coréen (ou en partie en français dans le dossier `fr/`), des textes de
+quêtes sont restés en anglais dans les quatre dossiers de langue, et 2 094 des 2 768 titres n'ont de description
 qu'en anglais (le client d'Archonia ne traduit que les 674 titres qu'il partage avec Webzen, et aucun en portugais).
+Les textes de quêtes restés en anglais sont de deux sortes : identiques à l'anglais (noms de quêtes, dialogues,
+résumés : 2 904 en français, 2 703 en allemand, 8 349 en espagnol, 8 255 en portugais, traduits par ArchCore le
+9 décembre 2026), ou variantes de l'anglais (entre guillemets, quelques mots changés : environ 5 500 dialogues dans
+chacun des dossiers espagnol et portugais, 4 en français et en allemand). L'import reconnaît ces variantes à leurs
+mots-outils anglais (`webzen::looks_english` : au moins deux, et trois fois plus que de mots-outils de la langue) et
+ne les prend pas pour des traductions ; leur traduction reste à faire, le joueur voit l'anglais d'ici là.
 ArchCore en garde une traduction **hors du dépôt** (données de jeu), un fichier par langue, chargée par l'import :
 
 ```bash
