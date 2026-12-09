@@ -324,6 +324,11 @@ message (memory block).
   whisper to a player who blocks gives the sender **op 3** (field 5 = name: "`<name>` is blocking whispering.") and is
   not delivered.
 
+- **Monster speech** (`mob_dialog.rs`, `mobdialog.txt`): type 0, field 1 = the monster's CID, field 4 = its name,
+  field 6 = the line, to each player who sees it, in that player's language. Archonia shows it like a player's words:
+  a 7 s balloon over the monster (FUN_140514950 then FUN_14055f180, for any non-zero sender CID) and a line in the chat
+  window. The table's Korean tilde "∼", missing from Windows-1252, goes out as "~".
+
 ## Area shouts (type 0x4C, AgpmAreaChatting)
 
 Server to client only (Archonia never sends it). 1-byte flags: 0 op (only op 0 matters), 1 sender CID, 2 shout kind

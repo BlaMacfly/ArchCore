@@ -259,6 +259,14 @@
   in each player's language); `/boss` and `/boss spawn <group>` (GM 2); `Rules.BossSpawn` rule. Validated with the
   simulator on 9 December 2026 (`bossspawn` scenario), to be confirmed in game. The original server only keeps the
   table's structure: the announcement text and the delayed appearance are ArchCore's choices.
+- Episode 8 monster speech (the client's `mobdialog.txt`, groups of Webzen's table: 20 groups, 65 monsters, 462
+  English lines; the 6 groups added by Archonia, starting areas, city pets and Purgatory, are left out): while idle
+  (every 30 s for a monster a player sees), when striking, when picking its target, when dying, when appearing, when
+  chasing, when the player misses it; the table's chances multiplied by `Rules.MobDialogRate`; 10 s of silence after a
+  line for the repeated moments; a 7 s balloon over the monster and a chat line (type 0 from the monster's CID) in each
+  player's language (`mob` kind of the translations: French, German, Spanish, Portuguese); `/mobdialog` (GM 2).
+  Validated with the simulator on 9 December 2026 (`mobdialog` scenario), to be confirmed in game. Only the table comes
+  from episode 8: the idle rhythm, the silence and the rate are ArchCore's choices.
 - Small episode 8 systems: party recall (Summoning Orb, Bead of Summoning, usage 15: AGPMITEM op 4 to the caster,
   management op 15 to the members, op 16 accepts and teleports next to the caster, op 17 declines; refused when dead,
   in a siege, in a Shrine during a battle, in the Battle Square, in a region without bit 0x100 and in combat, `Recall.*`

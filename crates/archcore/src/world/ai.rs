@@ -422,6 +422,10 @@ fn monster_step(ctx: &WorldCtx, st: &mut WorldState, cid: u32, now: Instant) -> 
         }
     }
     let Some(tcid) = target else { return None };
+    // Nouveau joueur pris pour cible : réplique peut-être (mob_dialog.rs).
+    if m.target != Some(tcid) && st.by_cid.contains_key(&tcid) {
+        super::mob_dialog::say(ctx, st, cid, super::mob_dialog::Moment::Target, now);
+    }
     if let Some(at) = summon_target(st, tcid) {
         strike_summon(ctx, st, &m, &stats, state, tcid, at, now);
         return None;
@@ -451,6 +455,7 @@ fn monster_step(ctx: &WorldCtx, st: &mut WorldState, cid: u32, now: Instant) -> 
         let t = walk(map, st, cid, dest, run);
         debug!("[ia] {} ({cid:#x}) poursuit : {distance:.0} unités, vers {:.0}, {:.0} en {:.1} s", m.name, dest.x, dest.z, t.as_secs_f64());
         st.monsters.get_mut(cid).unwrap().ready_at = now + t;
+        super::mob_dialog::say(ctx, st, cid, super::mob_dialog::Moment::Chase, now);
         return None;
     }
     if let Some(slot) = (!shielded).then(|| monster_skills::ready_skill(ctx, st, &m, distance, now)).flatten() {
@@ -519,6 +524,7 @@ fn monster_step(ctx: &WorldCtx, st: &mut WorldState, cid: u32, now: Instant) -> 
     }
     debug!("[ia] {} ({cid:#x}) frappe : résultat {outcome}, {damage} dégât(s)", m.name);
     combat::hit_player(st, sid, cid, outcome, &parts);
+    super::mob_dialog::say(ctx, st, cid, super::mob_dialog::Moment::Attack, now);
     // Coup changé en PV : effet visuel (op 10, type 6).
     if let Some(pcid) = converted_hp {
         combat::send_around(st, sid, &effects::additional_effect_packet(pcid, effects::additional::CONVERT_HP, cid));

@@ -126,7 +126,10 @@ archcore import ../ArchCore/data/client-ini --server <tables EP8> --webzen <clie
 
 Format (`<langue>.tsv`, UTF-8) : `sorte TID champ origine traduction`, séparés par des tabulations (tabulation échappée
 en `\t`, saut de ligne en `\n`). La sorte est `quest` (colonne de `questtemplate.ini`), `title` (colonne de
-`titlestringtable.txt`) ou `group` (nom d'un groupe de quêtes). Le texte d'origine est celui que l'import range :
+`titlestringtable.txt`), `group` (nom d'un groupe de quêtes) ou `mob` (réplique de `mobdialog.txt` : TID = groupe ×
+1000 + moment × 100 + rang ; champ = moment, `idle`, `attack`, `target`, `die`, `spawn`, `chase` ou `miss`). Les
+répliques des monstres ne sont traduites qu'en français, allemand, espagnol et portugais : la discussion passe en
+Windows-1252, le japonais et le chinois y gardent l'anglais. Le texte d'origine est celui que l'import range :
 une traduction dont l'origine a changé est ignorée et signalée dans `data/import-webzen.log`. Une traduction ne
 remplace jamais un texte que la langue a déjà ; dans `localized_text`, elle porte la source `archcore-traduction`,
 pour pouvoir la distinguer des textes de Webzen (`webzen`) et des saisies à la main (`manual`), et la remplacer.

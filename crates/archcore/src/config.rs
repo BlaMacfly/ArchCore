@@ -290,6 +290,9 @@ pub struct RulesConfig {
     /// Boss errants (`world/boss_spawn.rs`) : position tirée parmi celles de spawnbosstemplate.ini, première apparition
     /// différée, annonce (`Rules.BossSpawn`, 1).
     pub boss_spawn: bool,
+    /// Répliques des monstres (`world/mob_dialog.rs`) : pour cent des probabilités de mobdialog.txt ; 0 les fait taire
+    /// (`Rules.MobDialogRate`, 100).
+    pub mob_dialog_rate: u32,
     /// Death Strike (`world/skill_extra.rs`) : mort instantanée d'un monstre ordinaire (`Rules.DeathStrike`, 1).
     pub death_strike: bool,
     /// Clé exigée par une boîte de loterie (`world/lottery.rs`, `Rules.LotteryKeys`).
@@ -327,6 +330,7 @@ impl Default for RulesConfig {
             item_lifetime: true,
             level_up_reward: true,
             boss_spawn: true,
+            mob_dialog_rate: 100,
             death_strike: true,
             lottery_keys: true,
             loot_level_gap: 11,
@@ -776,6 +780,7 @@ fn read_world(s: &Settings, cfg: &mut Config) {
         item_lifetime: s.flag("Rules.ItemLifetime", rd.item_lifetime),
         level_up_reward: s.flag("Rules.LevelUpReward", rd.level_up_reward),
         boss_spawn: s.flag("Rules.BossSpawn", rd.boss_spawn),
+        mob_dialog_rate: s.parse("Rules.MobDialogRate", rd.mob_dialog_rate as i64).clamp(0, crate::world::mob_dialog::MAX_RATE as i64) as u32,
         death_strike: s.flag("Rules.DeathStrike", rd.death_strike),
         lottery_keys: s.flag("Rules.LotteryKeys", rd.lottery_keys),
         loot_level_gap: s.parse("Rules.LootLevelGap", rd.loot_level_gap).max(0),
@@ -1075,6 +1080,7 @@ pub fn to_values(cfg: &Config, which: Which) -> Vec<(String, String)> {
             put("Rules.ItemLifetime", (r.item_lifetime as i64).to_string());
             put("Rules.LevelUpReward", (r.level_up_reward as i64).to_string());
             put("Rules.BossSpawn", (r.boss_spawn as i64).to_string());
+            put("Rules.MobDialogRate", r.mob_dialog_rate.to_string());
             put("Rules.DeathStrike", (r.death_strike as i64).to_string());
             put("Rules.LotteryKeys", (r.lottery_keys as i64).to_string());
             put("Rules.LootLevelGap", r.loot_level_gap.to_string());

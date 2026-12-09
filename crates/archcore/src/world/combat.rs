@@ -563,6 +563,8 @@ pub async fn step(ctx: &WorldCtx, st: &mut WorldState, now: Instant) -> anyhow::
     super::lifetime::step(ctx, st, now).await?;
     ai::patrol_step(ctx, st, now);
     ai::preemptive_step(st, now);
+    // Répliques de repos des monstres (mob_dialog.rs).
+    super::mob_dialog::idle_step(ctx, st, now);
     super::pvp::step(ctx, st, now);
     life_step(ctx, st, now);
     super::loot::expire(st, now);
@@ -709,6 +711,10 @@ async fn attack_step(ctx: &WorldCtx, st: &mut WorldState, sid: u32, now: Instant
     let factors = (damage > 0).then(|| parts_factors(hp, stats.max_mp, &parts));
     let watchers = viewers(st, m.cid);
     broadcast(st, &watchers, &action_packet(cid, m.cid, outcome, factors));
+    // Raté ou esquivé : le monstre s'en moque peut-être (mob_dialog.rs).
+    if matches!(outcome, result::MISS | result::EVADE | result::DODGE) {
+        super::mob_dialog::say(ctx, st, m.cid, super::mob_dialog::Moment::Miss, now);
+    }
     if damage > 0 {
         ai::add_aggro(st, m.cid, cid, damage as u64, now);
         super::repair::hit_dealt(st, sid);
@@ -826,6 +832,7 @@ pub(super) async fn kill(ctx: &WorldCtx, st: &mut WorldState, killer_sid: u32, c
     let dead = build_packet(c, &Fields::new(c).with(0, 1).with(1, cid).with(11, ACTION_STATUS_DEAD));
     let watchers = viewers(st, cid);
     broadcast(st, &watchers, &dead);
+    super::mob_dialog::say(ctx, st, cid, super::mob_dialog::Moment::Die, now);
     // Objet de siège détruit : variantes, étapes du siège ; ni expérience ni butin (siege/war.rs).
     if super::siege::war::on_kill(ctx, st, killer_sid, cid, now) {
         if let Some(p) = st.players.get_mut(&killer_sid) {
@@ -969,6 +976,7 @@ fn life_step(ctx: &WorldCtx, st: &mut WorldState, now: Instant) {
                 st.monsters.walking.remove(&cid);
                 st.monsters.pending.remove(&cid);
                 respawn_view(ctx, st, cid);
+                super::mob_dialog::say(ctx, st, cid, super::mob_dialog::Moment::Spawn, now);
                 if announce {
                     super::boss_spawn::announce(ctx, st, cid);
                 }

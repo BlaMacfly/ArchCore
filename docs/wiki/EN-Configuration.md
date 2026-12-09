@@ -108,6 +108,7 @@ unknown key (typo) is reported.
 | `Rules.WeaponRequirement` | `1` | Weapon required by a skill (`requirement.rs`, `requirement` column): cast refused (action 8), passive without effect |
 | `Rules.ItemLifetime` | `1` | Timed items (`lifetime.rs`): play time (`RemainTime`) and expiry date (`ExpireTime`) of Cash items counted down; at the end, message 5 and the item is consumed; dated copies (level-up rewards): date counted down, worn items included, then the item is removed with a system message |
 | `Rules.BossSpawn` | `1` | Roaming bosses (`boss_spawn.rs`, `spawnbosstemplate.ini`): position picked at random among the table's on every appearance, delay before the first appearance on start-up, announced to every player; at 0, each boss stays at its spawn point and is not announced (the table's delays stay) |
+| `Rules.MobDialogRate` | `100` | Monster speech (`mob_dialog.rs`, `mobdialog.txt`): percentage applied to the table's chances, from 0 (silent monsters) to 1000; `/mobdialog taux <n>` changes it until the restart |
 | `Rules.LevelUpReward` | `1` | Level-up rewards (`level_reward.rs`): items of `leveluprewardtable.txt` given at each milestone reached (1, 10, 20 … 99), on entering the world for missed milestones; the overflow by mail |
 | `Rules.LotteryKeys` | `1` | Lottery box with a `SubType` (gold, silver, bronze, platinum): the key of the same `SubType` is required and spent |
 | `Rules.DeathStrike` | `1` | Death Strike: instant death of an ordinary monster (neither boss nor siege object), the passive's `death` chance |

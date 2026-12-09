@@ -118,6 +118,20 @@ position of the table; the GM (invincible) goes there and sees the Invader Tiger
 removes it from view (op 3) and announces it again; an unknown group and an unknown action are refused. The GM goes
 back to where it started, invincibility removed.
 
+```bash
+ARCHCORE_CONF_DIR=config/test archcore sim mobdialog [GM user] [pass] [GM]
+```
+
+Monster speech (`gmtest` / `GmTest` by default; world imported with `--webzen`): table kept (Webzen's 20 groups,
+without Archonia's) and `/mobdialog` counts; rate raised to 1000 % (the table's chances at 1); the GM (invincible) goes
+to the Goblin Scouts and a monster in sight says an idle line (type 0, the monster's CID, a text of its group or its
+translation); `/mobdialog <moment>` for the seven moments: the monster named by the reply said a line of that moment
+before it; fight at the goblin's level + 2: the goblin hit says its target line, strikes the GM without invincibility
+and says so, dies and says so. Even after a failure, the GM goes back to the server rule's rate, its level, no
+invincibility and where it started. A server running scenario after scenario is better off with
+`Rules.MobDialogRate = 0`: a monster's line can pass for the reply another scenario waits for; `sim mobdialog` raises
+the rate itself.
+
 ## Combat test
 
 ```bash

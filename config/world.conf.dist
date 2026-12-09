@@ -842,6 +842,16 @@ Rules.LevelUpReward = 1
 
 Rules.BossSpawn = 1
 
+#    Rules.MobDialogRate
+#        Répliques des monstres de l'épisode 8 (mobdialog.txt : gobelins,
+#        vipères, squelettes, harpies, trolls…) : au repos, en prenant un joueur
+#        pour cible, en frappant, en poursuivant, quand on les manque, à leur
+#        mort et à leur apparition, en bulle au-dessus du monstre. Pour cent
+#        des probabilités de la table (0.1 à 1) ; 0 les fait taire, 1000 au plus.
+#        Défaut : 100
+
+Rules.MobDialogRate = 100
+
 #    Rules.LotteryKeys
 #        Boîte de loterie à « SubType » (or, argent, bronze, platine) : la clé de
 #        même « SubType » est exigée et consommée. À 0, toute boîte s'ouvre seule.

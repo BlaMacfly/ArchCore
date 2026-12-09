@@ -331,6 +331,10 @@ nom cible (49), message (bloc mémoire).
   bloquer les chuchotements reçus et l'**op 2** pour les débloquer ; ArchCore les renvoie (le client note le blocage)
   et garde le blocage jusqu'à la déconnexion. Un chuchotement vers un joueur qui bloque donne à l'émetteur l'**op 3**
   (champ 5 = nom : « `<nom>` is blocking whispering. ») et n'est pas transmis.
+- **Répliques des monstres** (`mob_dialog.rs`, `mobdialog.txt`) : type 0, champ 1 = CID du monstre, champ 4 = son
+  nom, champ 6 = la réplique, à chaque joueur qui le voit, dans sa langue. Archonia les affiche comme une parole de
+  joueur : bulle de 7 s au-dessus du monstre (FUN_140514950 puis FUN_14055f180, pour tout CID émetteur non nul) et
+  ligne dans la fenêtre de discussion. Le tilde coréen « ∼ » de la table, absent de Windows-1252, part en « ~ ».
 
 ## Cris de zone (type 0x4C, AgpmAreaChatting)
 

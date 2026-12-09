@@ -265,6 +265,15 @@
   boss et de la région dans la langue de chacun) ; `/boss` et `/boss spawn <groupe>` (MJ 2) ; règle `Rules.BossSpawn`.
   Validé au simulateur le 9 décembre 2026 (scénario `bossspawn`), à confirmer en jeu. Le serveur d'origine ne garde
   que la structure de la table : texte de l'annonce et apparition différée sont des choix d'ArchCore.
+- Répliques des monstres de l'épisode 8 (`mobdialog.txt` du client, groupes de la table de Webzen : 20 groupes, 65
+  monstres, 462 répliques en anglais ; les 6 groupes ajoutés par Archonia, zones de départ, animaux des villes et
+  Purgatory, sont écartés) : au repos (toutes les 30 s pour un monstre vu d'un joueur), en frappant, en choisissant sa
+  cible, en mourant, en apparaissant, en poursuivant, quand le joueur le manque ; probabilités de la table multipliées
+  par `Rules.MobDialogRate` ; 10 s de silence après une réplique pour les moments répétés ; bulle de 7 s au-dessus du
+  monstre et ligne de discussion (type 0 au CID du monstre) dans la langue de chacun (sorte `mob` des traductions :
+  français, allemand, espagnol, portugais) ; `/mobdialog` (MJ 2). Validé au simulateur le 9 décembre 2026 (scénario
+  `mobdialog`), à confirmer en jeu. Seule la table vient de l'épisode 8 : rythme du repos, silence et taux sont des
+  choix d'ArchCore.
 - Petits systèmes de l'épisode 8 : rappel de groupe (Summoning Orb, Bead of Summoning, usage 15 : AGPMITEM op 4 au
   lanceur, gestion op 15 aux membres, op 16 accepte et téléporte près du lanceur, op 17 refuse ; refus au mort, en
   siège, dans un Shrine en combat, dans la Battle Square, dans une région sans le bit 0x100 et en combat, réglages

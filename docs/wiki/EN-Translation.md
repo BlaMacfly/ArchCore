@@ -124,8 +124,10 @@ archcore import ../ArchCore/data/client-ini --server <EP8 tables> --webzen <Webz
 ```
 
 Format (`<language>.tsv`, UTF-8): `kind TID field original translation`, tab-separated (tab escaped as `\t`, line
-break as `\n`). The kind is `quest` (`questtemplate.ini` column), `title` (`titlestringtable.txt` column) or `group`
-(quest group name). The original text is the one the import stores: a translation whose original changed is ignored
+break as `\n`). The kind is `quest` (`questtemplate.ini` column), `title` (`titlestringtable.txt` column), `group`
+(quest group name) or `mob` (`mobdialog.txt` line: TID = group × 1000 + moment × 100 + rank; field = moment, `idle`,
+`attack`, `target`, `die`, `spawn`, `chase` or `miss`). Monster speech is only translated into French, German, Spanish
+and Portuguese: chat goes through Windows-1252, where Japanese and Chinese keep the English. The original text is the one the import stores: a translation whose original changed is ignored
 and reported in `data/import-webzen.log`. A translation never replaces a text the language already has; in
 `localized_text` it carries the `archcore-traduction` source, so it can be told apart from Webzen texts (`webzen`) and
 hand-written ones (`manual`), and replaced.

@@ -120,6 +120,20 @@ position de la table ; le MJ (invincible) s'y rend et voit l'Invader Tigerorus ;
 retire de la vue (op 3) et l'annonce de nouveau ; refus d'un groupe et d'une action inconnus. Le MJ revient à son point
 de départ, invincibilité retirée.
 
+```bash
+ARCHCORE_CONF_DIR=config/test archcore sim mobdialog [compte MJ] [mdp] [MJ]
+```
+
+Répliques des monstres (`gmtest` / `GmTest` par défaut ; monde importé avec `--webzen`) : table gardée (20 groupes de
+Webzen, sans ceux d'Archonia) et comptes de `/mobdialog` ; taux porté à 1000 % (probabilités de la table à 1) ; le MJ
+(invincible) se rend aux Goblin Scout et un monstre en vue dit une réplique de repos (type 0, CID du monstre, texte de
+son groupe ou sa traduction) ; `/mobdialog <moment>` pour les sept moments : le monstre nommé par la réponse a dit
+avant elle une réplique de ce moment ; combat au niveau du gobelin + 2 : le gobelin frappé dit sa cible, frappe le MJ
+sans invincibilité et le dit, meurt et le dit. Même après un échec, le MJ revient au taux de la règle du serveur, à
+son niveau, sans invincibilité, à son point de départ. Un serveur qui enchaîne les scénarios gagne à régler
+`Rules.MobDialogRate = 0` : une réplique de monstre peut passer pour la réponse qu'attend un autre scénario ;
+`sim mobdialog` relève le taux lui-même.
+
 ## Test de combat
 
 ```bash

@@ -48,6 +48,7 @@ pub mod bank;
 pub mod battlesquare;
 pub mod boss;
 pub mod boss_spawn;
+pub mod mob_dialog;
 pub mod buddy;
 pub mod casper;
 pub mod cashmall;
@@ -181,6 +182,8 @@ pub struct WorldCtx {
     pub level_rewards: level_reward::LevelRewards,
     /// Boss errants de spawnbosstemplate.ini.
     pub boss_spawns: boss_spawn::BossSpawns,
+    /// Répliques des monstres (mobdialog.txt).
+    pub mob_dialogs: mob_dialog::MobDialogs,
     /// Production : récolte, recettes de cuisine et d'alchimie, niveaux (tables Product*.txt).
     pub product: product::ProductCatalog,
     /// Coiffures et visages proposés (charactercustomizelist.txt).
@@ -411,6 +414,8 @@ pub struct WorldState {
     pub anomalies: anticheat::Ledger,
     /// Arrêt du serveur en cours (shutdown.rs) : plus aucune entrée en jeu.
     pub closing: bool,
+    /// Répliques des monstres : taux, silences, repos (mob_dialog.rs).
+    pub mob_talk: mob_dialog::Talk,
 }
 
 impl WorldState {

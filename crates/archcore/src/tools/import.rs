@@ -2082,6 +2082,61 @@ async fn import_all(
         }
     }
 
+    // ---------------------------------------------------------------- mobdialog.txt (répliques des monstres)
+    // Table du serveur d'origine livrée avec les clients (world/mob_dialog.rs) : texte anglais d'Archonia, réduit aux
+    // groupes de la table de Webzen (EP8 ; zones de départ, animaux des villes et purgatoire d'Archonia écartés).
+    // Traductions d'ArchCore (sorte « mob ») dans localized_text, après le bloc des quêtes qui vide leur source.
+    {
+        use crate::world::mob_dialog as md;
+        db.world.exec("DELETE FROM localized_text WHERE kind = ?", (md::KIND,)).await?;
+        if src.exists(md::TABLE) {
+            let text = src.read(md::TABLE)?;
+            let (text, dropped) = match webzen.filter(|w| w.exists(md::TABLE)) {
+                Some(w) => md::keep_groups(&text, &md::group_ids(&w.text(md::TABLE)?)),
+                None => (text, Vec::new()),
+            };
+            store_text(db, md::TABLE, &text).await?;
+            let d = md::MobDialogs::new(md::parse(&text));
+            let gone: Vec<String> = dropped.iter().map(|(id, name)| format!("{id} {name}")).collect();
+            println!("✓ mobdialog : {} groupe(s), {} monstre(s), {} réplique(s) ; {} groupe(s) absent(s) de la table de Webzen écarté(s) {gone:?}", d.groups.len(), d.monster_count(), d.line_count(), gone.len());
+            let why = if webzen.is_some() { "client d'Archonia, groupes de la table de Webzen (EP8)" } else { "client (sans --webzen : table entière)" };
+            bilan.add("mobdialog", d.groups.len(), dropped.len(), why);
+            // Réplique → (moment, texte anglais), pour reconnaître les traductions encore à jour.
+            let mut lines: HashMap<u32, (&str, &str)> = HashMap::new();
+            for g in &d.groups {
+                for m in md::Moment::ALL {
+                    for l in g.lines(m) {
+                        lines.insert(l.id, (m.key(), l.text.as_str()));
+                    }
+                }
+            }
+            let mut rows: Vec<Vec<Value>> = Vec::new();
+            for (code, tr) in traductions.into_iter().flatten() {
+                let current = |id: u32, field: &str| lines.get(&id).filter(|(k, _)| *k == field).map(|(_, t)| t.to_string());
+                let o = super::traductions::overlay(tr, super::traductions::Kind::Mob, current, |_, _| false);
+                for s in &o.stale {
+                    bilan.details.push(format!("traduction {code} périmée : {s}"));
+                }
+                for (id, cells) in &o.texts {
+                    for t in cells.values() {
+                        rows.push(vec![v(md::KIND), v(*id), v(code.as_str()), v(t.as_str()), v(super::traductions::SOURCE)]);
+                    }
+                }
+                if !o.texts.is_empty() || !o.stale.is_empty() {
+                    println!("  · traductions d'ArchCore {code} : {} réplique(s) ({} périmée(s))", o.texts.len(), o.stale.len());
+                    bilan.add(&format!("traductions {code} (répliques)"), o.texts.len(), o.stale.len(), "ArchCore, répliques des monstres");
+                }
+            }
+            let mut tx = db.world.begin().await?;
+            for chunk in rows.chunks(500) {
+                tx.exec_batch("INSERT INTO localized_text (kind,ref_id,lang,text,source) VALUES (?,?,?,?,?) ON DUPLICATE KEY UPDATE text = VALUES(text)", chunk.to_vec()).await?;
+            }
+            tx.commit().await?;
+        } else {
+            println!("· {} absent du client", md::TABLE);
+        }
+    }
+
     // ---------------------------------------------------------------- npc.ini (fusion EP8 + client ; quêtes de Webzen)
     {
         let rules = ep8::NpcRules { models: &sets.models, shops, quest_groups: &quest_groups, on_terrain: &on_terrain, quest_events: webzen_npcs.as_ref() };

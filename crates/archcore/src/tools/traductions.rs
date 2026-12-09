@@ -8,7 +8,9 @@
 //!   Lignes  : sorte <TAB> TID <TAB> champ <TAB> texte d'origine <TAB> traduction ; « # » en tête : commentaire ;
 //!             la ligne « sorte… » est l'en-tête. Échappements dans les textes : \t, \n, \r, \\.
 //!   Sortes  : quest (colonne de questtemplate.ini), title (colonne de titlestringtable.txt : Title_Class,
-//!             Title_Name, Necessary_Condition_Desc, Title_Effect_Desc), group (questgroup.ini, champ name).
+//!             Title_Name, Necessary_Condition_Desc, Title_Effect_Desc), group (questgroup.ini, champ name), mob
+//!             (réplique de mobdialog.txt : TID = identifiant de la réplique, `world/mob_dialog.rs`, champ = moment
+//!             anglais : idle, attack, target, die, spawn, chase, miss).
 //!   Règles  : une traduction ne s'applique que si le texte d'origine est encore celui de l'import (sinon elle est
 //!             « périmée » et notée dans data/import-webzen.log), et jamais à la place d'un texte que la langue a
 //!             déjà (texte de Webzen de la langue, ligne de localized_text d'une autre source, titre traduit par le
@@ -38,6 +40,7 @@ pub enum Kind {
     Quest,
     Title,
     Group,
+    Mob,
 }
 
 impl Kind {
@@ -46,6 +49,7 @@ impl Kind {
             "quest" => Some(Kind::Quest),
             "title" => Some(Kind::Title),
             "group" => Some(Kind::Group),
+            "mob" => Some(Kind::Mob),
             _ => None,
         }
     }
@@ -55,6 +59,7 @@ impl Kind {
             Kind::Quest => "quest",
             Kind::Title => "title",
             Kind::Group => "group",
+            Kind::Mob => "mob",
         }
     }
 }

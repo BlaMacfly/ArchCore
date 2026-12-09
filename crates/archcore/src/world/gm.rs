@@ -292,6 +292,7 @@ pub static COMMANDS: &[CommandDef] = &[
     CommandDef { name: "siege", level: 3, args: Some(&["word?", "word?", "word?"]), usage: "/siege [start <château> | end <château> | owner <château> <guilde ou -> | hp <château> <PV>]" },
     CommandDef { name: "tax", level: 3, args: Some(&["word?", "word?"]), usage: "/tax [pay [château]]" },
     CommandDef { name: "boss", level: 2, args: Some(&["word?", "word?"]), usage: "/boss [spawn <groupe>]" },
+    CommandDef { name: "mobdialog", level: 2, args: Some(&["word?", "int?"]), usage: "/mobdialog [<moment>|taux <n>]" },
     CommandDef { name: "simloot", level: 2, args: Some(&["int", "int", "float?", "float?"]), usage: "/simloot <TID du monstre> <nombre> [taux de butin] [taux d'or]" },
 ];
 
@@ -395,6 +396,8 @@ pub fn needs_character(name: &str, tokens: &[String]) -> bool {
     match name {
         "invincible" | "additem" | "speed" | "durability" | "questreset" | "recast" | "last_refine" => true,
         "kill" => tokens.is_empty(),
+        // Réplique forcée : celle d'un monstre que voit le personnage du MJ.
+        "mobdialog" => tokens.first().is_some_and(|t| t != "taux"),
         "level" | "exp" | "money" | "charisma" | "cash" => tokens.len() < 2,
         "move" => split_move_target(tokens).1.is_none(),
         _ => false,
@@ -777,6 +780,19 @@ pub(super) async fn run(world: &Arc<World>, st: &mut WorldState, sid: u32, gm_le
                 None => err("groupe attendu : /boss spawn <groupe>"),
             },
             Some(other) => err(format!("action inconnue : {other} (spawn)")),
+        },
+        "mobdialog" => match a[0].name() {
+            // Sans argument : état ; un moment : réplique du monstre bavard le plus proche ; « taux » : taux en cours
+            // (mob_dialog.rs).
+            None => Ok(super::mob_dialog::describe(ctx, st)),
+            Some("taux") => match a[1].int() {
+                Some(n) => super::mob_dialog::set_rate(st, n).map_err(GmError),
+                None => err("taux attendu : /mobdialog taux <pour cent>"),
+            },
+            Some(word) => match super::mob_dialog::Moment::parse(word) {
+                Some(m) => super::mob_dialog::force(ctx, st, sid, m, Instant::now()).map_err(GmError),
+                None => err(format!("moment inconnu : {word} (repos, coup, cible, mort, apparition, poursuite, raté ou taux)")),
+            },
         },
         "simloot" => {
             // Simulation de butin : le tirage de la mort d'un monstre (loot.rs), répété, sans rien créer. Taux du serveur
