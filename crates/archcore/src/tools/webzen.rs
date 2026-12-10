@@ -20,9 +20,10 @@
 //!   Maîtrises : skillmastery_high.txt et skillmastery_heroic.txt (conditions et TID d'origine, un seul arbre
 //!        héroïque par classe).
 //!   Textes des dossiers de langue : une cellule qui se lit en coréen (CP949 valide, syllabes hangûl) est du
-//!        coréen resté tel quel ; sinon Windows-1252. Une cellule de quête restée en anglais (`looks_english` :
-//!        environ 5 500 dialogues des dossiers esp/ et portu/) n'est pas une traduction : la traduction d'ArchCore
-//!        (`--traductions`) peut la remplacer.
+//!        coréen resté tel quel ; sinon Windows-1252 (guillemets, apostrophes et points de suspension coréens restés
+//!        dans le texte ramenés à ' " ...). Une cellule de quête restée en anglais (`looks_english` : environ
+//!        5 500 dialogues des dossiers esp/ et portu/ ; `short_english` : courtes variantes, noms de quêtes, résumés)
+//!        n'est pas une traduction : la traduction d'ArchCore (`--traductions`) peut la remplacer.
 //! ```
 
 use super::ep8::{self, Ep8Sets};
@@ -79,7 +80,9 @@ pub fn has_hangul(s: &str) -> bool {
 
 /// Cellule d'un dossier de langue : coréen (CP949) si ses octets hauts forment surtout des syllabes hangûl de KS X 1001
 /// (B0-C8 puis A1-FE), même avec un octet isolé (« … » 0x85 au milieu d'une réplique restée en coréen) ; sinon
-/// Windows-1252 (« ¡D », « Än » ou « Ão » se lisent aussi en hangûl étendu de CP949).
+/// Windows-1252 (« ¡D », « Än » ou « Ão » se lisent aussi en hangûl étendu de CP949), où les guillemets et apostrophes
+/// typographiques de KS X 1001 restés dans le texte (A1 AE-AF ‘ ’, A1 B0-B1 “ ”, lus « ¡® ¡¯ ¡° ¡± ») redeviennent
+/// ' et ", et les points de suspension (A1 A6 …, A1 AD ∼ employé comme tel, « ¡­ ») « ... ».
 pub fn cell_text(b: &[u8]) -> String {
     if b.is_ascii() {
         return String::from_utf8_lossy(b).into_owned();
@@ -100,7 +103,22 @@ pub fn cell_text(b: &[u8]) -> String {
     if (ks >= 2 || (ks == 1 && !b.iter().any(u8::is_ascii_alphabetic))) && 2 * ks >= other {
         return encoding_rs::EUC_KR.decode_without_bom_handling(b).0.into_owned();
     }
-    encoding_rs::WINDOWS_1252.decode_without_bom_handling(b).0.into_owned()
+    let mut w = Vec::with_capacity(b.len());
+    let mut i = 0;
+    while i < b.len() {
+        match (b[i], b.get(i + 1)) {
+            (0xA1, Some(0xAE | 0xAF)) => w.push(b'\''),
+            (0xA1, Some(0xB0 | 0xB1)) => w.push(b'"'),
+            (0xA1, Some(0xA6 | 0xAD)) => w.extend_from_slice(b"..."),
+            (c, _) => {
+                w.push(c);
+                i += 1;
+                continue;
+            }
+        }
+        i += 2;
+    }
+    encoding_rs::WINDOWS_1252.decode_without_bom_handling(&w).0.into_owned()
 }
 
 /// Cellules d'une ligne en octets, décodées : `western` pour un dossier de langue (`cell_text`), sinon CP949.
@@ -193,6 +211,16 @@ fn own_words(code: &str) -> &'static [&'static str] {
     }
 }
 
+/// Mots d'un texte, en minuscules (lettres et apostrophes ; les nombres et la ponctuation séparent).
+fn words(text: &str) -> impl Iterator<Item = String> + '_ {
+    text.split(|c: char| !(c.is_alphabetic() || c == '\'')).map(|w| w.trim_matches('\'').to_lowercase()).filter(|w| !w.is_empty())
+}
+
+/// Mot-outil anglais (« was », « will » et « not » sont aussi des mots allemands).
+fn english_word(w: &str, code: &str) -> bool {
+    ENGLISH_WORDS.contains(&w) && !(code == "de" && matches!(w, "was" | "will" | "not"))
+}
+
 /// Texte d'un dossier de langue (`code` de la table `language`) resté en anglais : au moins deux mots-outils anglais, et
 /// au moins trois fois plus que de mots-outils de la langue. Webzen a laissé ainsi environ 5 500 dialogues dans ses
 /// dossiers espagnol et portugais, souvent une variante de l'anglais de base (entre guillemets, quelques mots changés).
@@ -202,8 +230,8 @@ pub fn looks_english(text: &str, code: &str) -> bool {
         return false;
     }
     let (mut en, mut tg) = (0usize, 0usize);
-    for w in text.split(|c: char| !(c.is_alphabetic() || c == '\'')).map(|w| w.trim_matches('\'').to_lowercase()) {
-        if ENGLISH_WORDS.contains(&w.as_str()) {
+    for w in words(text) {
+        if english_word(&w, code) {
             en += 1;
         } else if own.contains(&w.as_str()) {
             tg += 1;
@@ -212,19 +240,44 @@ pub fn looks_english(text: &str, code: &str) -> bool {
     en >= 2 && en >= 3 * tg
 }
 
+/// Courte variante de l'anglais que `looks_english` ne voit pas (un seul mot-outil anglais, ou aucun) : sans mot-outil
+/// de la langue, et faite des seuls mots de la cellule anglaise (`base` : « "1. Prepare 4,000 Gold." », « Old map »),
+/// ou d'au moins un mot-outil anglais et des seuls mots du vocabulaire anglais des quêtes (`vocab` : « The Book of
+/// Ashes », « 2. Give the Dagger to Item Trader Sheena in Zylok. »).
+pub fn short_english(text: &str, base: &str, vocab: &HashSet<String>, code: &str) -> bool {
+    let own = own_words(code);
+    let ws: Vec<String> = words(text).collect();
+    if own.is_empty() || ws.is_empty() || ws.iter().any(|w| own.contains(&w.as_str())) {
+        return false;
+    }
+    let base: HashSet<String> = words(base).collect();
+    ws.iter().all(|w| base.contains(w)) || (ws.iter().any(|w| english_word(w, code)) && ws.iter().all(|w| vocab.contains(w)))
+}
+
 /// Textes d'une langue (`code` de la table `language`) qui diffèrent des textes de base (`base` : TID → colonne →
-/// texte) et ne sont restés ni en coréen ni en anglais : (TID → colonne → texte, cellules restées en anglais écartées).
+/// texte) et ne sont restés ni en coréen ni en anglais (`looks_english`, `short_english` hors lieux) : (TID → colonne →
+/// texte, cellules restées en anglais écartées).
 pub fn language_texts(lang: &Table, base: &BTreeMap<u32, serde_json::Value>, code: &str) -> (BTreeMap<u32, BTreeMap<String, String>>, usize) {
+    let mut vocab = HashSet::new();
+    for data in base.values() {
+        for t in data.as_object().into_iter().flat_map(|o| o.iter()).filter(|(h, _)| is_quest_text(h)).filter_map(|(_, v)| v.as_str()) {
+            if !has_hangul(t) {
+                vocab.extend(words(t));
+            }
+        }
+    }
     let mut out: BTreeMap<u32, BTreeMap<String, String>> = BTreeMap::new();
     let mut english = 0;
     for (tid, data) in base {
         let Some(row) = lang.rows.get(tid) else { continue };
         for (i, h) in lang.header.iter().enumerate().filter(|(_, h)| is_quest_text(h)) {
             let Some(t) = row.get(i).map(|c| c.trim()).filter(|c| !c.is_empty() && !has_hangul(c)) else { continue };
-            if data.get(h).and_then(|v| v.as_str()) == Some(t) {
+            let b = data.get(h).and_then(|v| v.as_str()).unwrap_or("");
+            if b == t {
                 continue;
             }
-            if looks_english(t, code) {
+            let place = matches!(h.as_str(), "Area" | "Location");
+            if looks_english(t, code) || (!place && !has_hangul(b) && short_english(t, b, &vocab, code)) {
                 english += 1;
                 continue;
             }
@@ -464,6 +517,10 @@ mod tests {
         assert_eq!(cell_text(b"\xa1Descuento especial! \xbfQu\xe9?"), "¡Descuento especial! ¿Qué?");
         assert_eq!(cell_text(b"Coupon zum \xc4ndern"), "Coupon zum Ändern");
         assert_eq!(cell_text(b"\xbf\xc9"), "옵");
+        // Apostrophe et guillemets typographiques coréens dans un texte occidental.
+        assert_eq!(cell_text(b"Gnome\xa1\xafs Cave"), "Gnome's Cave");
+        assert_eq!(cell_text(b"c'est lent\xa1\xad Il faut"), "c'est lent... Il faut");
+        assert_eq!(cell_text(b"\xa1\xb0L\xa1\xaf\xe9p\xe9e\xa1\xb1"), "\"L'épée\"");
         assert!(has_hangul("마을") && !has_hangul("Söldner"));
     }
 
@@ -502,6 +559,29 @@ mod tests {
         let base: BTreeMap<u32, serde_json::Value> = [(2, serde_json::json!({"QuestName": "The Letter", "Dialogue_Start": "Did you deliver the Letter? Thank you."}))].into();
         let (es, english) = language_texts(&t, &base, "es");
         assert_eq!((es[&2].get("QuestName").map(String::as_str), es[&2].get("Dialogue_Start"), english), (Some("La carta"), None, 1));
+    }
+
+    #[test]
+    fn courtes_variantes_de_l_anglais() {
+        let vocab: HashSet<String> = ["the", "book", "of", "ashes", "give", "dagger", "to", "item", "trader", "sheena", "seena", "in", "zylok", "roin", "not"]
+            .iter()
+            .map(|w| w.to_string())
+            .collect();
+        assert!(short_english("\"1. Prepare 4,000 Gold.\"", "1. Prepare 4,000 Gold.", &vocab, "es"));
+        assert!(short_english("Old map", "Old Map", &vocab, "de"));
+        assert!(short_english("The Book of Ashes", "Book of Ashes", &vocab, "fr"));
+        assert!(short_english("2. Give the Dagger to Item Trader Sheena in Zylok.", "2. Give the Dagger to Item Trader Seena in Zylok.", &vocab, "pt-BR"));
+        // Traductions : mot-outil de la langue, mot hors du vocabulaire anglais, homographe allemand.
+        assert!(!short_english("Le secret", "The Secret", &vocab, "fr"));
+        assert!(!short_english("Moment critique", "Critical Moment", &vocab, "fr"));
+        assert!(!short_english("No me olvides", "Do not forget me", &vocab, "es"));
+        assert!(!short_english("Roin in Not", "Roin-Feeling Urgent", &vocab, "de"));
+        assert!(!short_english("Old map", "Old Map", &vocab, "en"));
+        let t = Table::parse(b"Tid\tQuestName\tArea\tComplete_Summary1\r\n2\tThe Book of Ashes\tZylok ; Kuro\t\"1. Prepare 4,000 Gold.\"\r\n", "Tid", false);
+        let base: BTreeMap<u32, serde_json::Value> =
+            [(2, serde_json::json!({"QuestName": "Book of Ashes", "Area": "Zylok; Kuro", "Complete_Summary1": "1. Prepare 4,000 Gold.", "Location": "The Asylum"}))].into();
+        let (fr, english) = language_texts(&t, &base, "fr");
+        assert_eq!((fr[&2].keys().map(String::as_str).collect::<Vec<_>>(), english), (vec!["Area"], 2), "lieu gardé, variantes écartées");
     }
 
     #[test]

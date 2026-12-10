@@ -430,9 +430,9 @@
    9 December 2026: 2,904 texts in fr, 2,703 in de, 8,349 in es, 8,255 in pt-BR; the import also recognizes texts
    left in English in another form (`webzen::looks_english`: quotes, changed words) and leaves them to ArchCore's
    translation: 5,497 texts in es and 5,495 in pt-BR translated on 10 December 2026 ("Collecting Skill" rendered as
-   "habilidad de recolección", "habilidade de coleta" throughout). Remaining: about a hundred short English lines per
-   language the rule does not recognize (a single English function word), quests in Japanese and Chinese, an
-   `ini_pt` folder for ArchRust.
+   "habilidad de recolección", "habilidade de coleta" throughout). Short lines left
+   in English (`webzen::short_english`) and Korean apostrophes recognized, then translated, on 10 December 2026.
+   Quests in Japanese and Chinese remain.
 
 0000. Webzen protocol (9 November 2026): schemas and ops compared module by module between Webzen's official
    client, Archonia, ArchCore and ArchRust (AgpmItem and AgpmSkill traced; differences in
@@ -494,8 +494,8 @@
 8. Remaining GM commands on the [[Administration|EN-Administration]] page: they wait for their systems (arena,
    events, rifts, region settings…), listed at the end of its section 4.
 9. Finish the translation: client texts (items, options, skills, NPC lines, messages) completed in French, German,
-   Spanish and Portuguese on December 10, 2026 ([[Translation|EN-Translation]] page); Japanese and Chinese (quests and
-   client texts) remain, along with about a hundred short quest lines per language.
+   Spanish and Portuguese on December 10, 2026 ([[Translation|EN-Translation]] page); short quest
+   lines left in English translated the same day; Japanese and Chinese (quests and client texts) remain.
 10. "Buddy" relation (mentor and disciple, AgpmBuddy ops 10 to 14): the `MentorConstrict` limits and the "inventory
     emptied" effect are unknown; waiting for a reliable source.
 

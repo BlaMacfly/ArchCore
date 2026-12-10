@@ -124,8 +124,14 @@ résumés : 2 904 en français, 2 703 en allemand, 8 349 en espagnol, 8 255 en p
 chacun des dossiers espagnol et portugais, 4 en français et en allemand). L'import reconnaît ces variantes à leurs
 mots-outils anglais (`webzen::looks_english` : au moins deux, et trois fois plus que de mots-outils de la langue) et
 ne les prend pas pour des traductions : ArchCore les a traduites le 10 décembre 2026 (5 497 textes en espagnol, 5 495
-en portugais). Une centaine de courtes répliques par langue, avec un seul mot-outil anglais, échappent à la règle et
-restent en anglais.
+en portugais). Les courtes variantes, qui n'ont qu'un mot-outil anglais ou aucun, sont reconnues depuis le
+10 décembre 2026 par `webzen::short_english` : aucun mot-outil de la langue, et soit les seuls mots de la cellule
+anglaise (« "1. Prepare 4,000 Gold." », « Old map »), soit au moins un mot-outil anglais et les seuls mots du
+vocabulaire anglais des quêtes (« The Book of Ashes ») ; les lieux (`Area`, `Location`) n'y sont pas soumis, et
+« was », « will » et « not » ne comptent pas comme anglais en allemand. Les guillemets et apostrophes typographiques
+coréens restés dans le texte occidental (« ¡¯ », « ¡° ») se lisent ' et ", et « ¡­ » des points de suspension
+(environ 590 cellules en français, 260 en allemand). Ces textes ont été traduits le même jour (152 lignes en
+français, 111 en allemand, 202 en espagnol, 198 en portugais) ; un nom de quête qui est le nom d'un objet reste en anglais.
 ArchCore en garde une traduction **hors du dépôt** (données de jeu), un fichier par langue, chargée par l'import :
 
 ```bash

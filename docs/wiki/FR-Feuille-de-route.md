@@ -450,9 +450,9 @@
    résumés) traduits le 9 décembre 2026 : 2 904 textes en fr, 2 703 en de, 8 349 en es, 8 255 en pt-BR ; l'import
    reconnaît aussi les textes restés en anglais sous une autre forme (`webzen::looks_english` : guillemets, mots
    changés) et les laisse à la traduction d'ArchCore : 5 497 textes en es et 5 495 en pt-BR traduits le 10 décembre
-   2026 (« Collecting Skill » rendu partout « habilidad de recolección », « habilidade de coleta »). Restent : une
-   centaine de courtes répliques anglaises par langue que la règle ne reconnaît pas (un seul mot-outil anglais), les
-   quêtes en japonais et en chinois, un dossier `ini_pt` pour ArchRust.
+   2026 (« Collecting Skill » rendu partout « habilidad de recolección », « habilidade de coleta »). Courtes
+   répliques restées en anglais (`webzen::short_english`) et apostrophes coréennes reconnues, puis traduites, le
+   10 décembre 2026. Restent les quêtes en japonais et en chinois.
 
 0000. Protocole de Webzen (9 novembre 2026) : schémas et ops comparés module par module entre le client officiel de
    Webzen, Archonia, ArchCore et ArchRust (AgpmItem et AgpmSkill relevés ; écarts dans
@@ -513,8 +513,9 @@
 8. Commandes MJ restantes de la page [[Administration|FR-Administration]] : elles attendent leurs systèmes
    (arène, événements, failles, réglages de région…), listés à la fin de sa section 4.
 9. Fin de la traduction : textes du client (objets, options, compétences, répliques de PNJ, messages) complétés en
-   français, allemand, espagnol et portugais le 10 décembre 2026 (page [[Traduction|FR-Traduction]]) ; restent le
-   japonais et le chinois (quêtes et textes du client) et une centaine de courtes répliques de quêtes par langue.
+   français, allemand, espagnol et portugais le 10 décembre 2026 (page [[Traduction|FR-Traduction]]) ; courtes
+   répliques de quêtes restées en anglais traduites le même jour ; restent le japonais et le chinois (quêtes et textes
+   du client).
 10. Relation « Buddy » (mentor et disciple, AgpmBuddy ops 10 à 14) : contraintes `MentorConstrict` et effet « inventaire
     vidé » inconnus ; en attente d'une source fiable.
 

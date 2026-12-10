@@ -122,8 +122,14 @@ French, 2,703 in German, 8,349 in Spanish, 8,255 in Portuguese, translated by Ar
 variants (in quotes, a few words changed: about 5,500 dialogs in each of the Spanish and Portuguese folders, 4 in
 French and German). The import recognizes these variants by their English function words (`webzen::looks_english`:
 at least two, and three times more than the language's function words) and does not take them as translations;
-ArchCore translated them on 10 December 2026 (5,497 texts in Spanish, 5,495 in Portuguese). About a hundred short
-lines per language, with a single English function word, escape the rule and stay in English. ArchCore keeps a
+ArchCore translated them on 10 December 2026 (5,497 texts in Spanish, 5,495 in Portuguese). Short variants, with a
+single English function word or none, are recognized since 10 December 2026 by `webzen::short_english`: no function
+word of the language, and either only words of the English cell (`"1. Prepare 4,000 Gold."`, "Old map") or at least
+one English function word and only words of the English quest vocabulary ("The Book of Ashes"); places (`Area`,
+`Location`) are not subject to it, and "was", "will" and "not" do not count as English in German. Korean
+typographic quotes and apostrophes left in Western text ("¡¯", "¡°") are read as ' and ", and "¡­" as an ellipsis
+(about 590 cells in French, 260 in German). These texts were translated the same day (152 lines in French, 111 in German, 202 in Spanish, 198 in Portuguese); a quest
+name that is an item name stays in English. ArchCore keeps a
 translation of them **outside the repository** (game data), one file per language, loaded by the import:
 
 ```bash
