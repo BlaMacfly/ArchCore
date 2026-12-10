@@ -123,7 +123,9 @@ résumés : 2 904 en français, 2 703 en allemand, 8 349 en espagnol, 8 255 en p
 9 décembre 2026), ou variantes de l'anglais (entre guillemets, quelques mots changés : environ 5 500 dialogues dans
 chacun des dossiers espagnol et portugais, 4 en français et en allemand). L'import reconnaît ces variantes à leurs
 mots-outils anglais (`webzen::looks_english` : au moins deux, et trois fois plus que de mots-outils de la langue) et
-ne les prend pas pour des traductions ; leur traduction reste à faire, le joueur voit l'anglais d'ici là.
+ne les prend pas pour des traductions : ArchCore les a traduites le 10 décembre 2026 (5 497 textes en espagnol, 5 495
+en portugais). Une centaine de courtes répliques par langue, avec un seul mot-outil anglais, échappent à la règle et
+restent en anglais.
 ArchCore en garde une traduction **hors du dépôt** (données de jeu), un fichier par langue, chargée par l'import :
 
 ```bash

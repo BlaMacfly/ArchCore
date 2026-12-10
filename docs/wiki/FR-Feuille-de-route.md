@@ -449,8 +449,10 @@
    pour ArchRust. Textes anglais que Webzen a laissés tels quels dans ses dossiers de langue (noms de quêtes, dialogues,
    résumés) traduits le 9 décembre 2026 : 2 904 textes en fr, 2 703 en de, 8 349 en es, 8 255 en pt-BR ; l'import
    reconnaît aussi les textes restés en anglais sous une autre forme (`webzen::looks_english` : guillemets, mots
-   changés) et les laisse à la traduction d'ArchCore. Restent : ces dialogues-là, environ 5 450 en es et autant en
-   pt-BR, les quêtes en japonais et en chinois, un dossier `ini_pt` pour ArchRust.
+   changés) et les laisse à la traduction d'ArchCore : 5 497 textes en es et 5 495 en pt-BR traduits le 10 décembre
+   2026 (« Collecting Skill » rendu partout « habilidad de recolección », « habilidade de coleta »). Restent : une
+   centaine de courtes répliques anglaises par langue que la règle ne reconnaît pas (un seul mot-outil anglais), les
+   quêtes en japonais et en chinois, un dossier `ini_pt` pour ArchRust.
 
 0000. Protocole de Webzen (9 novembre 2026) : schémas et ops comparés module par module entre le client officiel de
    Webzen, Archonia, ArchCore et ArchRust (AgpmItem et AgpmSkill relevés ; écarts dans

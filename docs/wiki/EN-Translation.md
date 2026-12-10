@@ -122,7 +122,8 @@ French, 2,703 in German, 8,349 in Spanish, 8,255 in Portuguese, translated by Ar
 variants (in quotes, a few words changed: about 5,500 dialogs in each of the Spanish and Portuguese folders, 4 in
 French and German). The import recognizes these variants by their English function words (`webzen::looks_english`:
 at least two, and three times more than the language's function words) and does not take them as translations;
-their translation is still to be done, players see the English until then. ArchCore keeps a
+ArchCore translated them on 10 December 2026 (5,497 texts in Spanish, 5,495 in Portuguese). About a hundred short
+lines per language, with a single English function word, escape the rule and stay in English. ArchCore keeps a
 translation of them **outside the repository** (game data), one file per language, loaded by the import:
 
 ```bash

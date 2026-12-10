@@ -429,7 +429,9 @@
    English texts Webzen left as is in its language folders (quest names, dialogs, summaries) translated on
    9 December 2026: 2,904 texts in fr, 2,703 in de, 8,349 in es, 8,255 in pt-BR; the import also recognizes texts
    left in English in another form (`webzen::looks_english`: quotes, changed words) and leaves them to ArchCore's
-   translation. Remaining: those dialogs, about 5,450 in es and as many in pt-BR, quests in Japanese and Chinese, an
+   translation: 5,497 texts in es and 5,495 in pt-BR translated on 10 December 2026 ("Collecting Skill" rendered as
+   "habilidad de recolección", "habilidade de coleta" throughout). Remaining: about a hundred short English lines per
+   language the rule does not recognize (a single English function word), quests in Japanese and Chinese, an
    `ini_pt` folder for ArchRust.
 
 0000. Webzen protocol (9 November 2026): schemas and ops compared module by module between Webzen's official
