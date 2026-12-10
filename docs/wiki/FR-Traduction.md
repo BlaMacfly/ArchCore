@@ -134,7 +134,8 @@ archcore import ../ArchCore/data/client-ini --server <tables EP8> --webzen <clie
 
 Format (`<langue>.tsv`, UTF-8) : `sorte TID champ origine traduction`, séparés par des tabulations (tabulation échappée
 en `\t`, saut de ligne en `\n`). La sorte est `quest` (colonne de `questtemplate.ini`), `title` (colonne de
-`titlestringtable.txt`), `group` (nom d'un groupe de quêtes) ou `mob` (réplique de `mobdialog.txt` : TID = groupe ×
+`titlestringtable.txt`), `group` (nom d'un groupe de quêtes), `line` (ligne d'un texte du client, voir « Textes du
+client » plus bas : TID 0, champ = fichier) ou `mob` (réplique de `mobdialog.txt` : TID = groupe ×
 1000 + moment × 100 + rang ; champ = moment, `idle`, `attack`, `target`, `die`, `spawn`, `chase` ou `miss`). Les
 répliques des monstres ne sont traduites qu'en français, allemand, espagnol et portugais : la discussion passe en
 Windows-1252, le japonais et le chinois y gardent l'anglais. Le texte d'origine est celui que l'import range :
@@ -149,6 +150,37 @@ Archonia), seules les conditions et les effets sont traduits ; balises de couleu
 et portugais (Windows-1252) ; vouvoiement en français, « Ihr » en allemand, tutoiement en espagnol, « você » en
 portugais. À l'export (`export-client-tables`), un dossier sans traduction propre (`ini_ja`, `ini_zh`) prend la
 traduction anglaise d'une quête restée en coréen ; `ini_ko` garde le coréen.
+
+### Textes du client
+
+Les fichiers de textes du client sont complétés à l'export (`export-client-tables`, `tools/textes.rs`) dans chaque
+dossier de langue du jeu (`ini_fr`, `ini_de`, `ini_es`) et dans `ini_pt` (portugais du Brésil : Archonia n'a pas ce
+dossier ; l'export le crée et ArchRust le lit) : descriptions d'objets (`itemtooltipdesc.txt`), options d'objets
+(`itemoptiontable.txt`), infobulles de compétences (`skilltooltip.txt`), répliques de PNJ (`npcdialog.txt`), messages
+d'interface (`uimessage.txt`), messages de passage de niveau (`levelupmessage.txt`) et chaînes système (`sysstr.txt`).
+Une cellule restée en anglais prend, dans cet ordre :
+
+1. la traduction de Webzen de la même cellule, rangée par l'import (`client_table` `textes/<fichier>@<langue>`) :
+   10 783 textes en français, 10 788 en allemand, 9 549 en espagnol, 9 575 en portugais ; les cellules que Webzen a
+   laissées en anglais sont écartées ;
+2. sinon la mémoire de traduction de la langue. Une cellule est découpée en lignes (séparées par `\n`) ; chaque ligne
+   déjà traduite par Webzen, par Archonia ou par ArchCore est reprise partout où la même ligne anglaise revient, avec
+   d'autres nombres s'il le faut (« HP +50 » sert aussi pour « HP +30 »). Les lignes d'ArchCore (sorte `line`) passent
+   avant ; sinon la traduction la plus fréquente l'emporte. Une cellule n'est remplacée que si toutes ses lignes ont
+   une traduction.
+
+ArchCore a traduit le 10 décembre 2026 les lignes qu'aucune source n'avait (sorte `line`, hors dépôt) : 1 743 en
+français, 1 734 en allemand, 1 698 en espagnol, 3 947 en portugais, noms d'objets gardés tels quels compris. Une
+ligne dont les nombres diffèrent de l'anglais, ou ne sont pas dans le même ordre, est écartée (résumé de l'import,
+`data/import-webzen.log`). À l'export, 5 019 cellules sont ainsi traduites dans `ini_fr`, 4 559 dans `ini_de`, 4 320
+dans `ini_es` et 16 166 dans `ini_pt`. Restent en anglais, volontairement, environ 200 à 290 cellules de l'épisode 8
+par langue : noms d'objets servant de description, noms de classes, commandes (`/join`), identifiants internes et
+mots identiques dans la langue. L'en-tête, les colonnes de noms et les commandes ne bougent jamais.
+
+Dossiers de langue de Webzen : une cellule est lue en coréen (CP949) quand ses octets hauts forment surtout des
+syllabes hangûl, même avec un « … » isolé au milieu ; sinon en Windows-1252. Des textes comme « ¡Descuento… »,
+« Ändern » ou « Água » ne sont donc plus pris pour du coréen, et une réplique restée en coréen n'est plus prise pour
+une traduction.
 
 ## Règles
 

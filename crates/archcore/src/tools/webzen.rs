@@ -77,15 +77,28 @@ pub fn has_hangul(s: &str) -> bool {
     s.chars().any(|c| ('\u{AC00}'..='\u{D7A3}').contains(&c) || ('\u{3131}'..='\u{318E}').contains(&c))
 }
 
-/// Cellule d'un dossier de langue : coréen (CP949) si elle se lit ainsi et contient du hangûl, sinon Windows-1252.
+/// Cellule d'un dossier de langue : coréen (CP949) si ses octets hauts forment surtout des syllabes hangûl de KS X 1001
+/// (B0-C8 puis A1-FE), même avec un octet isolé (« … » 0x85 au milieu d'une réplique restée en coréen) ; sinon
+/// Windows-1252 (« ¡D », « Än » ou « Ão » se lisent aussi en hangûl étendu de CP949).
 pub fn cell_text(b: &[u8]) -> String {
     if b.is_ascii() {
         return String::from_utf8_lossy(b).into_owned();
     }
-    if let Some(s) = encoding_rs::EUC_KR.decode_without_bom_handling_and_without_replacement(b) {
-        if has_hangul(&s) {
-            return s.into_owned();
+    let (mut ks, mut other, mut i) = (0usize, 0usize, 0);
+    while i < b.len() {
+        match (b[i], b.get(i + 1)) {
+            (0xB0..=0xC8, Some(0xA1..=0xFE)) => {
+                ks += 1;
+                i += 2;
+            }
+            (c, _) => {
+                other += usize::from(c >= 0x80);
+                i += 1;
+            }
         }
+    }
+    if (ks >= 2 || (ks == 1 && !b.iter().any(u8::is_ascii_alphabetic))) && 2 * ks >= other {
+        return encoding_rs::EUC_KR.decode_without_bom_handling(b).0.into_owned();
     }
     encoding_rs::WINDOWS_1252.decode_without_bom_handling(b).0.into_owned()
 }
@@ -446,6 +459,11 @@ mod tests {
         assert_eq!(cell_text(b"Bienvenue \xe0 Anchorville"), "Bienvenue à Anchorville");
         assert_eq!(cell_text(b"Ghoul King \xbf\xa4\xb7\xce\xb8\xa3"), "Ghoul King 엘로르");
         assert_eq!(cell_text(b"S\xf6ldner"), "Söldner");
+        // Coréen avec « … » isolé ; espagnol et allemand qui se liraient en hangûl étendu.
+        assert_eq!(cell_text(b"\xc0\xcc\xb0\xc5\x85 \xc2\xfc"), "이거\u{FFFD} 참");
+        assert_eq!(cell_text(b"\xa1Descuento especial! \xbfQu\xe9?"), "¡Descuento especial! ¿Qué?");
+        assert_eq!(cell_text(b"Coupon zum \xc4ndern"), "Coupon zum Ändern");
+        assert_eq!(cell_text(b"\xbf\xc9"), "옵");
         assert!(has_hangul("마을") && !has_hangul("Söldner"));
     }
 

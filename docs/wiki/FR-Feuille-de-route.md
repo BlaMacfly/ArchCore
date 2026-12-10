@@ -512,7 +512,9 @@
 7. Reconnexion automatique : à confirmer avec le client Archonia.
 8. Commandes MJ restantes de la page [[Administration|FR-Administration]] : elles attendent leurs systèmes
    (arène, événements, failles, réglages de région…), listés à la fin de sa section 4.
-9. Fin de la traduction : environ 54 000 textes restants.
+9. Fin de la traduction : textes du client (objets, options, compétences, répliques de PNJ, messages) complétés en
+   français, allemand, espagnol et portugais le 10 décembre 2026 (page [[Traduction|FR-Traduction]]) ; restent le
+   japonais et le chinois (quêtes et textes du client) et une centaine de courtes répliques de quêtes par langue.
 10. Relation « Buddy » (mentor et disciple, AgpmBuddy ops 10 à 14) : contraintes `MentorConstrict` et effet « inventaire
     vidé » inconnus ; en attente d'une source fiable.
 

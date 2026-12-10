@@ -784,8 +784,10 @@ titles, 287 masteries.
 
 `archcore import … --webzen <ini folder> --traductions <folder>` adds the Webzen texts a language lacks, translated for
 ArchCore (`tools/traductions.rs`): one `<language>.tsv` file per code of the `language` table (`en.tsv`, `fr.tsv`,
-`pt-BR.tsv`…), UTF-8, one line per text: kind (`quest`, `title`, `group`), TID, field (column of `questtemplate.ini` or
-`titlestringtable.txt`, `name` for a group), original text as imported, translation; `#` comments a line, `\t`, `\n`
+`pt-BR.tsv`…), UTF-8, one line per text: kind (`quest`, `title`, `group`, `mob`, `line`), TID, field (column of `questtemplate.ini` or
+`titlestringtable.txt`, `name` for a group), original text as imported, translation; `line` is a line of the client
+texts (TID 0, field = the file it comes from, original = the English line, same numbers in the same order in the
+translation); `#` comments a line, `\t`, `\n`
 and `\\` are escaped. The folder holds game data: it stays outside any repository (`../data/traductions` next to
 ArchCore-core). `--traductions` requires `--webzen`.
 
@@ -793,11 +795,12 @@ ArchCore-core). `--traductions` requires `--webzen`.
 |---|---|
 | Original text | A line only applies if the imported cell still holds its original text; otherwise it is "stale" and written to `data/import-webzen.log` |
 | Never instead of an original | A cell the language already has (Webzen text of the language, Webzen English client text for `en`, title from the client's language folder at export, `localized_text` row from another source) stays as is |
-| Storage | `client_table`: `traduction/questtemplate.ini@<language>`, `traduction/titlestringtable.txt@<language>`, `traduction/questgroup.ini@<language>`; `localized_text`: quest names and starting dialogs, source `archcore-traduction` (column widened by migration `202611101000`) |
+| Storage | `client_table`: `traduction/questtemplate.ini@<language>`, `traduction/titlestringtable.txt@<language>`, `traduction/questgroup.ini@<language>`, `traduction/textes/lignes@<language>` (kind `line`); `localized_text`: quest names and starting dialogs, source `archcore-traduction` (column widened by migration `202611101000`) |
 | Export | `export-client-tables`: Webzen texts of the language, else the language's translation, else the English translation (except `ini_ko`, which keeps Korean); titles: the client's language folder row, else the translated row |
 | Next import | All translations are rewritten on each `--webzen` import; without `--traductions`, they leave the database |
 
-The import summary gives, per language, the translated quest and title texts and the stale lines.
+The import summary gives, per language, the translated quest and title texts, the stale lines and the client text
+lines (a line whose numbers differ from the English one is dropped and written to `data/import-webzen.log`).
 
 ## Export for the client
 
@@ -809,8 +812,13 @@ value tables in the client's exact format (`tools/export.rs`), for ArchRust's "s
   file names (`itemdatatable.txt`, `SKILL_CONST.txt`, `RefineryItem2.txt`, `LevelUpExp.txt`…);
 - client headers and column order; a column specific to Archonia stays present and empty;
 - plain text, CRLF line endings, the folder's code page: CP949 for `ini/` and `ini_ko`, Windows-1252 for
-  `ini_fr`, `ini_de`, `ini_es`, Shift-JIS for `ini_ja`, GBK for `ini_zh`;
+  `ini_fr`, `ini_de`, `ini_es`, `ini_pt`, Shift-JIS for `ini_ja`, GBK for `ini_zh`;
 - in a language folder, the client's translated texts are kept, values come from the database;
+- client texts (`itemtooltipdesc.txt`, `itemoptiontable.txt`, `skilltooltip.txt`, `npcdialog.txt`, `uimessage.txt`,
+  `levelupmessage.txt`, `sysstr.txt`): in every language folder of the game, and in `ini_pt` (Brazilian Portuguese,
+  which Archonia lacks), a cell left in English takes Webzen's translation of the same cell, else the one from the
+  language's translation memory (`tools/textes.rs`, [[Translation|EN-Translation]] page); headers, names and commands
+  never change; the summary gives, per folder, the translated texts and those still in English;
 - quests (`questtemplate.ini`): database rows under the client header, texts in the folder's language taken from
   Webzen (`questtemplate.ini@<language>`); groups (`questgroup.ini`): the database's; titles (`titledatatable.txt`,
   `titlestringtable.txt`) and masteries (`SkillMastery_High.txt`, `SkillMastery_Heroic.txt`): files stored by the

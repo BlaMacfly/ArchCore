@@ -827,13 +827,83 @@ pub fn export_files(data: &Data, game: &Path) -> Vec<(String, Vec<u8>)> {
     let ini = read_folder("ini");
     // Seules les tables exportées sont lues (et déchiffrées).
     let mut files = Vec::new();
-    for folder in table_folders(game) {
-        let lang = (!folder.eq_ignore_ascii_case("ini")).then(|| read_folder(&folder));
+    let folders = table_folders(game);
+    for folder in &folders {
+        let lang = (!folder.eq_ignore_ascii_case("ini")).then(|| read_folder(folder));
         for (name, bytes) in build_folder(data, &folder.to_ascii_lowercase(), &ini, lang.as_ref()) {
             files.push((format!("{}/{name}", folder), bytes));
         }
     }
+    texts_into(data, game, &folders, &mut files);
     files
+}
+
+/// Textes du client des dossiers de langue (`textes.rs`) : cellules restées en anglais traduites par Webzen, par la
+/// mémoire de la langue (lignes déjà traduites par Webzen ou le client) et par ArchCore. Fichier de départ : celui que
+/// l'export vient d'écrire pour le dossier, sinon la copie du dossier de langue du client, sinon celui d'ini/ (dossier
+/// que le client n'a pas : ini_pt). Un fichier sans cellule traduite n'est écrit que s'il l'était déjà.
+fn texts_into(data: &Data, game: &Path, folders: &[String], files: &mut Vec<(String, Vec<u8>)>) {
+    use super::textes;
+    let mut langs: Vec<String> = folders.iter().filter(|f| !f.eq_ignore_ascii_case("ini")).cloned().collect();
+    for (_, code, folder) in super::webzen::LANGUAGES {
+        if !langs.iter().any(|f| f.eq_ignore_ascii_case(folder)) && textes::FILES.iter().any(|f| data.texts.contains_key(&textes::table_name(f, code))) {
+            langs.push(folder.to_string());
+        }
+    }
+    let euc = |b: &[u8]| decode(b, encoding_rs::EUC_KR);
+    let exported = |files: &[(String, Vec<u8>)], dir: &str, file: &str| {
+        files.iter().position(|(p, _)| p.eq_ignore_ascii_case(&format!("{dir}/{file}"))).map(|i| (i, files[i].0.rsplit('/').next().unwrap_or(file).to_string(), files[i].1.clone()))
+    };
+    for folder in langs {
+        let code = folder_language(&folder.to_ascii_lowercase()).to_string();
+        let webzen: Vec<(&str, textes::Texts)> = textes::FILES.iter().map(|f| (*f, textes::stored(&data.texts, &textes::table_name(f, &code)))).collect();
+        let ours: BTreeMap<String, String> = textes::stored(&data.texts, &textes::lines_name(&code));
+        if webzen.iter().all(|(_, t)| t.is_empty()) && ours.is_empty() {
+            continue;
+        }
+        // Mémoire : cellules traduites par Webzen, puis par le dossier de langue du client ; lignes d'ArchCore avant tout.
+        let mut memory = textes::Memory::default();
+        for (o, t) in webzen.iter().flat_map(|(_, t)| t.values()).flat_map(|c| c.values()) {
+            memory.learn(o, t);
+        }
+        for file in textes::FILES {
+            let (Some((_, en)), Some((_, tr))) = (client_file(&game.join("ini"), file), client_file(&game.join(&folder), file)) else { continue };
+            let en = textes::cells(&en, file, euc);
+            for ((key, col), t) in textes::cells(&tr, file, super::webzen::cell_text) {
+                if let Some(o) = en.get(&(key, col)).filter(|_| textes::text_column(file, col)) {
+                    memory.learn(o, &t);
+                }
+            }
+        }
+        let rejected = ours.iter().filter(|(o, t)| !memory.fix(o, t)).count();
+        let (mut cells, mut written, mut left) = (0, 0, 0);
+        for (file, webzen) in &webzen {
+            let ini = exported(files, "ini", file).map(|(_, n, b)| (n, b)).or_else(|| client_file(&game.join("ini"), file));
+            let Some((ini_name, ini_bytes)) = ini else { continue };
+            let english = textes::cells(&ini_bytes, file, euc);
+            // Fichier d'ini/ : converti en entier dans la page de code du dossier (le coréen qu'il garde devient « ? »).
+            let (slot, name, bytes) = match exported(files, &folder, file) {
+                Some((i, n, b)) => (Some(i), n, b),
+                None => match client_file(&game.join(&folder), file) {
+                    Some((n, b)) => (None, n, b),
+                    None => (None, ini_name, encode(&euc(&ini_bytes), folder_encoding(&folder))),
+                },
+            };
+            let (out, n, l) = textes::apply(&bytes, file, super::webzen::cell_text, folder_encoding(&folder), webzen, &memory, &english);
+            left += l;
+            if n == 0 {
+                continue;
+            }
+            cells += n;
+            written += 1;
+            match slot {
+                Some(i) => files[i].1 = out,
+                None => files.push((format!("{folder}/{name}"), out)),
+            }
+        }
+        let rejected = if rejected > 0 { format!(" ; {rejected} ligne(s) d'ArchCore écartée(s) (nombres différents)") } else { String::new() };
+        println!("  · {folder} : {cells} texte(s) du client traduit(s) dans {written} fichier(s), {left} encore en anglais{rejected}");
+    }
 }
 
 #[cfg(test)]

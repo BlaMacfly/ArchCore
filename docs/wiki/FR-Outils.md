@@ -792,20 +792,23 @@ par aucun PNJ, 4372 et 4373, qu'aucun groupe ne cite ; 32 à leur suite), 1 044 
 
 `archcore import … --webzen <dossier ini> --traductions <dossier>` ajoute les textes de Webzen qu'une langue n'a pas,
 traduits pour ArchCore (`tools/traductions.rs`) : un fichier `<langue>.tsv` par code de la table `language`
-(`en.tsv`, `fr.tsv`, `pt-BR.tsv`…), UTF-8, une ligne par texte : sorte (`quest`, `title`, `group`), TID, champ (colonne
+(`en.tsv`, `fr.tsv`, `pt-BR.tsv`…), UTF-8, une ligne par texte : sorte (`quest`, `title`, `group`, `mob`, `line`), TID, champ (colonne
 de `questtemplate.ini` ou de `titlestringtable.txt`, `name` pour un groupe), texte d'origine tel qu'importé,
-traduction ; `#` commente une ligne, `\t`, `\n` et `\\` s'échappent. Le dossier contient des données de jeu : il reste
+traduction ; `line` est une ligne des textes du client (TID 0, champ = fichier où elle se trouve, origine = la ligne
+anglaise, mêmes nombres dans le même ordre dans la traduction) ; `#` commente une ligne, `\t`, `\n` et `\\` s'échappent. Le dossier contient des données de jeu : il reste
 hors de tout dépôt (`../data/traductions` à côté d'ArchCore-core). `--traductions` exige `--webzen`.
 
 | Règle | Effet |
 |---|---|
 | Texte d'origine | La ligne ne s'applique que si la cellule importée vaut encore son texte d'origine ; sinon elle est « périmée » et notée dans `data/import-webzen.log` |
 | Jamais à la place d'un original | Une cellule que la langue a déjà (texte de Webzen de la langue, texte du client anglais de Webzen pour `en`, titre du dossier de langue du client à l'export, ligne de `localized_text` d'une autre source) reste telle quelle |
-| Rangement | `client_table` : `traduction/questtemplate.ini@<langue>`, `traduction/titlestringtable.txt@<langue>`, `traduction/questgroup.ini@<langue>` ; `localized_text` : nom et dialogue de départ des quêtes, source `archcore-traduction` (colonne élargie par la migration `202611101000`) |
+| Rangement | `client_table` : `traduction/questtemplate.ini@<langue>`, `traduction/titlestringtable.txt@<langue>`, `traduction/questgroup.ini@<langue>`, `traduction/textes/lignes@<langue>` (sorte `line`) ; `localized_text` : nom et dialogue de départ des quêtes, source `archcore-traduction` (colonne élargie par la migration `202611101000`) |
 | Export | `export-client-tables` : textes de Webzen de la langue, sinon traduction de la langue, sinon traduction anglaise (sauf `ini_ko`, qui garde le coréen) ; titres : ligne du dossier de langue du client, sinon ligne traduite |
 | Import suivant | Toutes les traductions sont réécrites à chaque import `--webzen` ; sans `--traductions`, elles disparaissent de la base |
 
-Le résumé de l'import donne, par langue, les textes de quêtes et de titres traduits et les lignes périmées.
+Le résumé de l'import donne, par langue, les textes de quêtes et de titres traduits, les lignes périmées et les lignes
+des textes du client (une ligne dont les nombres diffèrent de l'anglais est écartée et notée dans
+`data/import-webzen.log`).
 
 ## Export pour le client
 
@@ -817,8 +820,14 @@ d'ArchRust (`server-data/` à côté de `realmlist.wtf`, lu avant les packs) :
   fichiers du client (`itemdatatable.txt`, `SKILL_CONST.txt`, `RefineryItem2.txt`, `LevelUpExp.txt`…) ;
 - en-têtes et ordre des colonnes du client ; une colonne propre à Archonia reste présente et vide ;
 - texte en clair, fins de ligne CRLF, page de code du dossier : CP949 pour `ini/` et `ini_ko`,
-  Windows-1252 pour `ini_fr`, `ini_de`, `ini_es`, Shift-JIS pour `ini_ja`, GBK pour `ini_zh` ;
+  Windows-1252 pour `ini_fr`, `ini_de`, `ini_es`, `ini_pt`, Shift-JIS pour `ini_ja`, GBK pour `ini_zh` ;
 - dans un dossier de langue, les textes traduits du client sont gardés, les valeurs viennent de la base ;
+- textes du client (`itemtooltipdesc.txt`, `itemoptiontable.txt`, `skilltooltip.txt`, `npcdialog.txt`,
+  `uimessage.txt`, `levelupmessage.txt`, `sysstr.txt`) : dans chaque dossier de langue du jeu, et dans `ini_pt`
+  (portugais du Brésil, qu'Archonia n'a pas), une cellule restée en anglais prend la traduction de Webzen de la même
+  cellule, sinon celle de la mémoire de traduction de la langue (`tools/textes.rs`, page
+  [[Traduction|FR-Traduction]]) ; en-têtes, noms et commandes ne bougent pas ; le résumé donne, par dossier, les
+  textes traduits et ceux encore en anglais ;
 - quêtes (`questtemplate.ini`) : lignes de la base sous l'en-tête du client, textes de la langue du dossier repris de
   Webzen (`questtemplate.ini@<langue>`) ; groupes (`questgroup.ini`) : ceux de la base ; titres
   (`titledatatable.txt`, `titlestringtable.txt`) et maîtrises (`SkillMastery_High.txt`,

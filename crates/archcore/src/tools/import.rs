@@ -2029,6 +2029,39 @@ async fn import_all(
             english_left += english;
             webzen_texts.insert(code, lang);
         }
+        // Textes du client traduits par Webzen (descriptions et options des objets, infobulles des compétences, répliques
+        // des PNJ, messages) : client_table, pour compléter les dossiers de langue à l'export (`textes.rs`).
+        db.world.exec("DELETE FROM client_table WHERE name LIKE ?", (format!("{}%", super::textes::TABLE_PREFIX),)).await?;
+        let (mut client_kept, mut client_english) = (0, 0);
+        for (folder, code, _) in webzen::LANGUAGES {
+            let (mut kept, mut left) = (0, 0);
+            for file in super::textes::FILES {
+                let (Ok(root), Ok(lang)) = (w.bytes(file), w.bytes(&format!("{folder}/{file}"))) else { continue };
+                let (t, english) = super::textes::language_texts(&root, &lang, file, code);
+                kept += t.values().map(|c| c.len()).sum::<usize>();
+                left += english;
+                if !t.is_empty() {
+                    store_text(db, &super::textes::table_name(file, code), &serde_json::to_string(&t)?).await?;
+                }
+            }
+            println!("  · {code} : {kept} texte(s) du client traduit(s) par Webzen, {left} resté(s) en anglais écarté(s)");
+            (client_kept, client_english) = (client_kept + kept, client_english + left);
+        }
+        bilan.add("client_table (textes du client)", client_kept, client_english, "Webzen : infobulles, options, compétences, PNJ, messages (fr, de, es, pt-BR)");
+        // Lignes des textes du client traduites par ArchCore (sorte « line ») : mémoire de la langue à l'export.
+        for (code, rows) in traductions.into_iter().flatten() {
+            let lines: std::collections::BTreeMap<&str, &str> = rows.iter().filter(|r| r.kind == super::traductions::Kind::Line).map(|r| (r.origin.as_str(), r.text.as_str())).collect();
+            if lines.is_empty() {
+                continue;
+            }
+            let bad: Vec<&&str> = lines.iter().filter(|(o, t)| !super::textes::numbers_match(o, t)).map(|(o, _)| o).collect();
+            for o in &bad {
+                bilan.details.push(format!("ligne traduite {code} écartée (nombres différents) : {o}"));
+            }
+            store_text(db, &super::textes::lines_name(code), &serde_json::to_string(&lines)?).await?;
+            println!("  · lignes d'ArchCore {code} : {} ligne(s) des textes du client, {} aux nombres différents", lines.len(), bad.len());
+            bilan.add(&format!("traductions {code} (textes du client)"), lines.len() - bad.len(), bad.len(), "ArchCore, lignes que la langue n'a pas");
+        }
         // Traductions d'ArchCore (`--traductions`) : cellules que la langue n'a pas, texte d'origine inchangé. Anglais :
         // cellules que le client anglais de Webzen n'a pas (quêtes restées en coréen ou venues du dossier fr/).
         let mut translated: Vec<(String, u32, String, String)> = Vec::new();

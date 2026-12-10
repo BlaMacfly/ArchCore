@@ -132,7 +132,8 @@ archcore import ../ArchCore/data/client-ini --server <EP8 tables> --webzen <Webz
 
 Format (`<language>.tsv`, UTF-8): `kind TID field original translation`, tab-separated (tab escaped as `\t`, line
 break as `\n`). The kind is `quest` (`questtemplate.ini` column), `title` (`titlestringtable.txt` column), `group`
-(quest group name) or `mob` (`mobdialog.txt` line: TID = group × 1000 + moment × 100 + rank; field = moment, `idle`,
+(quest group name), `line` (a line of a client text, see "Client texts" below: TID 0, field = file) or `mob`
+(`mobdialog.txt` line: TID = group × 1000 + moment × 100 + rank; field = moment, `idle`,
 `attack`, `target`, `die`, `spawn`, `chase` or `miss`). Monster speech is only translated into French, German, Spanish
 and Portuguese: chat goes through Windows-1252, where Japanese and Chinese keep the English. The original text is the one the import stores: a translation whose original changed is ignored
 and reported in `data/import-webzen.log`. A translation never replaces a text the language already has; in
@@ -145,6 +146,33 @@ are translated; color tags (`<HFFFA7272>`), line breaks (`</n>`) and numbers unt
 CP949), accents kept in French, German, Spanish and Portuguese (Windows-1252); formal "vous" in French, "Ihr" in
 German, "tú" in Spanish, "você" in Portuguese. On export (`export-client-tables`), a folder without its own
 translation (`ini_ja`, `ini_zh`) takes the English translation of a quest left in Korean; `ini_ko` keeps Korean.
+
+### Client texts
+
+The client text files are completed on export (`export-client-tables`, `tools/textes.rs`) in every language folder of
+the game (`ini_fr`, `ini_de`, `ini_es`) and in `ini_pt` (Brazilian Portuguese: Archonia lacks this folder; the export
+creates it and ArchRust reads it): item descriptions (`itemtooltipdesc.txt`), item options (`itemoptiontable.txt`),
+skill tooltips (`skilltooltip.txt`), NPC lines (`npcdialog.txt`), interface messages (`uimessage.txt`), level-up
+messages (`levelupmessage.txt`) and system strings (`sysstr.txt`). A cell left in English takes, in this order:
+
+1. Webzen's translation of the same cell, stored by the import (`client_table` `textes/<file>@<language>`): 10,783
+   texts in French, 10,788 in German, 9,549 in Spanish, 9,575 in Portuguese; cells Webzen left in English are dropped;
+2. otherwise the language's translation memory. A cell is split into lines (separated by `\n`); every line already
+   translated by Webzen, Archonia or ArchCore is reused wherever the same English line comes back, with other numbers
+   if needed ("HP +50" also serves "HP +30"). ArchCore lines (kind `line`) come first; otherwise the most frequent
+   translation wins. A cell is only replaced when all its lines have a translation.
+
+On December 10, 2026 ArchCore translated the lines no source had (kind `line`, outside the repository): 1,743 in
+French, 1,734 in German, 1,698 in Spanish, 3,947 in Portuguese, item names kept as they are included. A line whose
+numbers differ from the English one, or are not in the same order, is dropped (import summary,
+`data/import-webzen.log`). On export, 5,019 cells are thus translated in `ini_fr`, 4,559 in `ini_de`, 4,320 in
+`ini_es` and 16,166 in `ini_pt`. About 200 to 290 Episode 8 cells per language stay in English on purpose: item names
+used as descriptions, class names, commands (`/join`), internal identifiers and words that are the same in the
+language. The header, name columns and commands never change.
+
+Webzen language folders: a cell is read as Korean (CP949) when its high bytes mostly form hangul syllables, even with
+an isolated "…" in the middle; otherwise as Windows-1252. Texts such as "¡Descuento…", "Ändern" or "Água" are thus no
+longer taken for Korean, and a line left in Korean is no longer taken for a translation.
 
 ## Rules
 

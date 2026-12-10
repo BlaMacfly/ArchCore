@@ -10,13 +10,16 @@
 //!   Sortes  : quest (colonne de questtemplate.ini), title (colonne de titlestringtable.txt : Title_Class,
 //!             Title_Name, Necessary_Condition_Desc, Title_Effect_Desc), group (questgroup.ini, champ name), mob
 //!             (réplique de mobdialog.txt : TID = identifiant de la réplique, `world/mob_dialog.rs`, champ = moment
-//!             anglais : idle, attack, target, die, spawn, chase, miss).
+//!             anglais : idle, attack, target, die, spawn, chase, miss), line (ligne d'un texte du client, `textes.rs` :
+//!             TID 0, champ = fichier où elle se trouve, pour mémoire ; texte d'origine = la ligne anglaise, nombres
+//!             compris, qui doivent se retrouver dans le même ordre dans la traduction).
 //!   Règles  : une traduction ne s'applique que si le texte d'origine est encore celui de l'import (sinon elle est
 //!             « périmée » et notée dans data/import-webzen.log), et jamais à la place d'un texte que la langue a
 //!             déjà (texte de Webzen de la langue, ligne de localized_text d'une autre source, titre traduit par le
 //!             dossier de langue du client).
 //!   Rangement : client_table « traduction/questtemplate.ini@<langue> », « traduction/titlestringtable.txt@<langue> »,
-//!             « traduction/questgroup.ini@<langue> » (JSON, lus par export-client-tables) ; localized_text (noms et
+//!             « traduction/questgroup.ini@<langue> », « traduction/textes/lignes@<langue> » (JSON, lus par
+//!             export-client-tables) ; localized_text (noms et
 //!             dialogues de départ des quêtes), source « archcore-traduction ».
 //! ```
 
@@ -41,6 +44,7 @@ pub enum Kind {
     Title,
     Group,
     Mob,
+    Line,
 }
 
 impl Kind {
@@ -50,6 +54,7 @@ impl Kind {
             "title" => Some(Kind::Title),
             "group" => Some(Kind::Group),
             "mob" => Some(Kind::Mob),
+            "line" => Some(Kind::Line),
             _ => None,
         }
     }
@@ -60,6 +65,7 @@ impl Kind {
             Kind::Title => "title",
             Kind::Group => "group",
             Kind::Mob => "mob",
+            Kind::Line => "line",
         }
     }
 }

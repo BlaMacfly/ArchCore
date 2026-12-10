@@ -493,7 +493,9 @@
 7. Automatic reconnection: to be confirmed with the Archonia client.
 8. Remaining GM commands on the [[Administration|EN-Administration]] page: they wait for their systems (arena,
    events, rifts, region settings…), listed at the end of its section 4.
-9. Finish the translation: about 54,000 texts left.
+9. Finish the translation: client texts (items, options, skills, NPC lines, messages) completed in French, German,
+   Spanish and Portuguese on December 10, 2026 ([[Translation|EN-Translation]] page); Japanese and Chinese (quests and
+   client texts) remain, along with about a hundred short quest lines per language.
 10. "Buddy" relation (mentor and disciple, AgpmBuddy ops 10 to 14): the `MentorConstrict` limits and the "inventory
     emptied" effect are unknown; waiting for a reliable source.
 
