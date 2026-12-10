@@ -156,7 +156,7 @@ translation (`ini_ja`, `ini_zh`) takes the English translation of a quest left i
 ### Client texts
 
 The client text files are completed on export (`export-client-tables`, `tools/textes.rs`) in every language folder of
-the game (`ini_fr`, `ini_de`, `ini_es`) and in `ini_pt` (Brazilian Portuguese: Archonia lacks this folder; the export
+the game (`ini_fr`, `ini_de`, `ini_es`, `ini_ja`, `ini_zh`) and in `ini_pt` (Brazilian Portuguese: Archonia lacks this folder; the export
 creates it and ArchRust reads it): item descriptions (`itemtooltipdesc.txt`), item options (`itemoptiontable.txt`),
 skill tooltips (`skilltooltip.txt`), NPC lines (`npcdialog.txt`), interface messages (`uimessage.txt`), level-up
 messages (`levelupmessage.txt`) and system strings (`sysstr.txt`). A cell left in English takes, in this order:
@@ -175,6 +175,14 @@ numbers differ from the English one, or are not in the same order, is dropped (i
 `ini_es` and 16,166 in `ini_pt`. About 200 to 290 Episode 8 cells per language stay in English on purpose: item names
 used as descriptions, class names, commands (`/join`), internal identifiers and words that are the same in the
 language. The header, name columns and commands never change.
+
+Japanese and Chinese (December 10, 2026): `ini_ja` and `ini_zh` cells are read in the folder's code page
+(Shift-JIS, GBK); Archonia's lines there feed the memory. ArchCore translated the remaining lines: 3,406 in Japanese
+(`ja.tsv`) and 4,331 in Simplified Chinese (`zh-CN.tsv`), keeping names in English like Archonia, the English
+numbers written in digits as they are, and numbers the English spells out ("three skills", "July 28") in
+characters. On export, 4,311 cells are translated in `ini_ja` and 6,232 in `ini_zh`; 227 cells stay in English in
+Japanese and 139 in Chinese (names, commands, identifiers). About forty cells Archonia left in Korean in `ini_ja`
+stay as they are.
 
 Webzen language folders: a cell is read as Korean (CP949) when its high bytes mostly form hangul syllables, even with
 an isolated "…" in the middle; otherwise as Windows-1252. Texts such as "¡Descuento…", "Ändern" or "Água" are thus no

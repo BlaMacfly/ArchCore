@@ -160,7 +160,7 @@ traduction anglaise d'une quête restée en coréen ; `ini_ko` garde le coréen.
 ### Textes du client
 
 Les fichiers de textes du client sont complétés à l'export (`export-client-tables`, `tools/textes.rs`) dans chaque
-dossier de langue du jeu (`ini_fr`, `ini_de`, `ini_es`) et dans `ini_pt` (portugais du Brésil : Archonia n'a pas ce
+dossier de langue du jeu (`ini_fr`, `ini_de`, `ini_es`, `ini_ja`, `ini_zh`) et dans `ini_pt` (portugais du Brésil : Archonia n'a pas ce
 dossier ; l'export le crée et ArchRust le lit) : descriptions d'objets (`itemtooltipdesc.txt`), options d'objets
 (`itemoptiontable.txt`), infobulles de compétences (`skilltooltip.txt`), répliques de PNJ (`npcdialog.txt`), messages
 d'interface (`uimessage.txt`), messages de passage de niveau (`levelupmessage.txt`) et chaînes système (`sysstr.txt`).
@@ -182,6 +182,14 @@ ligne dont les nombres diffèrent de l'anglais, ou ne sont pas dans le même ord
 dans `ini_es` et 16 166 dans `ini_pt`. Restent en anglais, volontairement, environ 200 à 290 cellules de l'épisode 8
 par langue : noms d'objets servant de description, noms de classes, commandes (`/join`), identifiants internes et
 mots identiques dans la langue. L'en-tête, les colonnes de noms et les commandes ne bougent jamais.
+
+Japonais et chinois (10 décembre 2026) : les cellules de `ini_ja` et `ini_zh` sont lues dans la page de code du
+dossier (Shift-JIS, GBK) ; les lignes d'Archonia y nourrissent la mémoire. ArchCore a traduit les lignes restantes :
+3 406 en japonais (`ja.tsv`) et 4 331 en chinois simplifié (`zh-CN.tsv`), en gardant les noms en anglais comme
+Archonia, les nombres en chiffres de l'anglais tels quels, et en caractères les nombres que l'anglais écrit en
+lettres (« three skills », « July 28 »). À l'export, 4 311 cellules sont traduites dans `ini_ja` et 6 232 dans
+`ini_zh` ; restent en anglais 227 cellules en japonais et 139 en chinois (noms, commandes, identifiants). Une
+quarantaine de cellules qu'Archonia a laissées en coréen dans `ini_ja` restent telles quelles.
 
 Dossiers de langue de Webzen : une cellule est lue en coréen (CP949) quand ses octets hauts forment surtout des
 syllabes hangûl, même avec un « … » isolé au milieu ; sinon en Windows-1252. Des textes comme « ¡Descuento… »,

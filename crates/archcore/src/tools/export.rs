@@ -856,6 +856,9 @@ fn texts_into(data: &Data, game: &Path, folders: &[String], files: &mut Vec<(Str
     };
     for folder in langs {
         let code = folder_language(&folder.to_ascii_lowercase()).to_string();
+        // Cellules du dossier : page de code du dossier (Shift-JIS, GBK…), sauf Windows-1252 où du coréen peut rester.
+        let enc = folder_encoding(&folder);
+        let cell = |b: &[u8]| if enc == encoding_rs::WINDOWS_1252 { super::webzen::cell_text(b) } else { decode(b, enc) };
         let webzen: Vec<(&str, textes::Texts)> = textes::FILES.iter().map(|f| (*f, textes::stored(&data.texts, &textes::table_name(f, &code)))).collect();
         let ours: BTreeMap<String, String> = textes::stored(&data.texts, &textes::lines_name(&code));
         if webzen.iter().all(|(_, t)| t.is_empty()) && ours.is_empty() {
@@ -869,7 +872,7 @@ fn texts_into(data: &Data, game: &Path, folders: &[String], files: &mut Vec<(Str
         for file in textes::FILES {
             let (Some((_, en)), Some((_, tr))) = (client_file(&game.join("ini"), file), client_file(&game.join(&folder), file)) else { continue };
             let en = textes::cells(&en, file, euc);
-            for ((key, col), t) in textes::cells(&tr, file, super::webzen::cell_text) {
+            for ((key, col), t) in textes::cells(&tr, file, cell) {
                 if let Some(o) = en.get(&(key, col)).filter(|_| textes::text_column(file, col)) {
                     memory.learn(o, &t);
                 }
@@ -889,7 +892,7 @@ fn texts_into(data: &Data, game: &Path, folders: &[String], files: &mut Vec<(Str
                     None => (None, ini_name, encode(&euc(&ini_bytes), folder_encoding(&folder))),
                 },
             };
-            let (out, n, l) = textes::apply(&bytes, file, super::webzen::cell_text, folder_encoding(&folder), webzen, &memory, &english);
+            let (out, n, l) = textes::apply(&bytes, file, cell, enc, webzen, &memory, &english);
             left += l;
             if n == 0 {
                 continue;
@@ -972,6 +975,26 @@ mod tests {
         std::fs::write(dir.join(MANIFEST_FILE), "fingerprint = \"avec espace\"\n").unwrap();
         assert_eq!(read_fingerprint(&dir), None, "espace refusée");
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn textes_du_client_en_japonais() {
+        // Dossier japonais du client en Shift-JIS : sa ligne déjà traduite nourrit la mémoire, lue dans sa page de code.
+        let game = std::env::temp_dir().join(format!("archcore-textes-ja-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&game);
+        std::fs::create_dir_all(game.join("ini")).unwrap();
+        std::fs::create_dir_all(game.join("ini_ja")).unwrap();
+        std::fs::write(game.join("ini/uimessage.txt"), "Key\tText\r\n1\tWelcome back.\\nGood luck.\r\n2\tGood luck.\r\n3\tSee you.\r\n").unwrap();
+        let ja = encoding_rs::SHIFT_JIS.encode("Key\tText\r\n1\tおかえりなさい。\\n幸運を。\r\n2\tGood luck.\r\n3\tSee you.\r\n").0.into_owned();
+        std::fs::write(game.join("ini_ja/uimessage.txt"), ja).unwrap();
+        let mut d = Data::default();
+        d.texts.insert(super::super::textes::lines_name("ja"), r#"{"See you.":"またね。"}"#.into());
+        let mut files = Vec::new();
+        texts_into(&d, &game, &["ini".into(), "ini_ja".into()], &mut files);
+        let _ = std::fs::remove_dir_all(&game);
+        let (name, bytes) = files.iter().find(|(n, _)| n.eq_ignore_ascii_case("ini_ja/uimessage.txt")).expect("fichier japonais écrit");
+        let text = decode(bytes, encoding_rs::SHIFT_JIS);
+        assert!(text.contains("1\tおかえりなさい。\\n幸運を。\r\n2\t幸運を。\r\n3\tまたね。"), "{name} : {text}");
     }
 
     #[test]
