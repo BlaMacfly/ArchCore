@@ -507,9 +507,9 @@
 
 - **PlayerBots**: the optional [ArchBot](https://github.com/BlaMacfly/ArchBot) module, modelled on the
   PlayerBots of World of Warcraft servers: autonomous bots that hunt, loot, level up and travel to hunting grounds
-  of their level, buy potions and sell their loot at merchants, get their gear repaired, heal and buff their party,
+  of their level (on foot or through a portal), buy potions and sell their loot at merchants, get their gear repaired, heal and buff their party,
   and companions hired by players (`/bot hire`). It plugs into ArchCore through a patch of hooks (up to date for
-  `aa56905`, 11 December 2026). Still to do: quests, portals.
+  `aa56905`, 12 December 2026). Still to do: quests, archers' ammunition.
 - **Add-ons built into the client**: ship ready-to-use add-ons with ArchRust, built into the client and
   enabled from the game, on top of the Lua add-on system already in place. First add-on:
   [ArchCoreAdmin](https://github.com/BlaMacfly/ArchCoreAdmin), the GM panel.
