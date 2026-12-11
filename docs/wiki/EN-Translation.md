@@ -184,6 +184,13 @@ characters. On export, 4,311 cells are translated in `ini_ja` and 6,232 in `ini_
 Japanese and 139 in Chinese (names, commands, identifiers). About forty cells Archonia left in Korean in `ini_ja`
 stay as they are.
 
+Quests in Japanese and Chinese (December 10, 2026): ArchCore translated every quest text, 27,232 texts from 3,235
+quests per language (`quest` rows of `ja.tsv` and `zh-CN.tsv`). Quests whose source is Korean are translated from
+ArchCore's English translation, with the Korean text as the original. Proper names (NPCs, monsters, items, places,
+races, classes) stay in English, as in Archonia's memory; "Gold" becomes ゴールド and 金币, "Ascetic" 苦行者 in
+Chinese. On export, `QuestTemplate.ini` is written in Shift-JIS in `ini_ja` and GBK in `ini_zh`; the cells left in
+English are names (areas, items).
+
 Webzen language folders: a cell is read as Korean (CP949) when its high bytes mostly form hangul syllables, even with
 an isolated "…" in the middle; otherwise as Windows-1252. Texts such as "¡Descuento…", "Ändern" or "Água" are thus no
 longer taken for Korean, and a line left in Korean is no longer taken for a translation.

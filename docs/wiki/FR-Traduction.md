@@ -191,6 +191,13 @@ lettres (« three skills », « July 28 »). À l'export, 4 311 cellules sont tr
 `ini_zh` ; restent en anglais 227 cellules en japonais et 139 en chinois (noms, commandes, identifiants). Une
 quarantaine de cellules qu'Archonia a laissées en coréen dans `ini_ja` restent telles quelles.
 
+Quêtes en japonais et en chinois (10 décembre 2026) : ArchCore a traduit tous les textes de quêtes, soit
+27 232 textes de 3 235 quêtes par langue (lignes `quest` de `ja.tsv` et `zh-CN.tsv`). Les quêtes dont la source
+est coréenne sont traduites depuis la traduction anglaise d'ArchCore, avec le texte coréen pour origine. Les noms
+propres (PNJ, monstres, objets, lieux, races, classes) restent en anglais, comme dans la mémoire d'Archonia ;
+« Gold » devient ゴールド et 金币, « Ascetic » 苦行者 en chinois. À l'export, `QuestTemplate.ini` est écrit en
+Shift-JIS dans `ini_ja` et en GBK dans `ini_zh` ; les cellules restées en anglais sont des noms (zones, objets).
+
 Dossiers de langue de Webzen : une cellule est lue en coréen (CP949) quand ses octets hauts forment surtout des
 syllabes hangûl, même avec un « … » isolé au milieu ; sinon en Windows-1252. Des textes comme « ¡Descuento… »,
 « Ändern » ou « Água » ne sont donc plus pris pour du coréen, et une réplique restée en coréen n'est plus prise pour

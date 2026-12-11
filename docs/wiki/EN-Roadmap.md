@@ -432,7 +432,8 @@
    translation: 5,497 texts in es and 5,495 in pt-BR translated on 10 December 2026 ("Collecting Skill" rendered as
    "habilidad de recolección", "habilidade de coleta" throughout). Short lines left
    in English (`webzen::short_english`) and Korean apostrophes recognized, then translated, on 10 December 2026.
-   Japanese and Chinese client texts translated the same day. Quests in Japanese and Chinese remain.
+   Japanese and Chinese client texts translated the same day, then quests in Japanese and Chinese
+   (27,232 texts from 3,235 quests per language).
 
 0000. Webzen protocol (9 November 2026): schemas and ops compared module by module between Webzen's official
    client, Archonia, ArchCore and ArchRust (AgpmItem and AgpmSkill traced; differences in
@@ -496,7 +497,8 @@
 9. Finish the translation: client texts (items, options, skills, NPC lines, messages) completed in French, German,
    Spanish and Portuguese on December 10, 2026 ([[Translation|EN-Translation]] page); short quest
    lines left in English translated the same day; Japanese and Chinese client texts translated the same
-   day; quests in Japanese and Chinese remain.
+   day, as were quests in Japanese and Chinese; the cells Archonia left in Korean in the client language folders
+   remain.
 10. "Buddy" relation (mentor and disciple, AgpmBuddy ops 10 to 14): the `MentorConstrict` limits and the "inventory
     emptied" effect are unknown; waiting for a reliable source.
 
