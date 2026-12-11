@@ -516,8 +516,9 @@
 9. Fin de la traduction : textes du client (objets, options, compétences, répliques de PNJ, messages) complétés en
    français, allemand, espagnol et portugais le 10 décembre 2026 (page [[Traduction|FR-Traduction]]) ; courtes
    répliques de quêtes restées en anglais traduites le même jour ; textes du client japonais et chinois traduits le même
-   jour, ainsi que les quêtes en japonais et en chinois ; restent les cellules qu'Archonia a laissées en coréen
-   dans les dossiers de langue du client.
+   jour, ainsi que les quêtes en japonais et en chinois ; messages restés en coréen dans tous les dossiers (anglais
+   compris) et noms d'objets coréens du dossier japonais traités le 11 décembre 2026. Ne restent en coréen que des
+   clés voulues (noms de régions du glossaire, en-têtes, alias de commandes du clavier coréen).
 10. Relation « Buddy » (mentor et disciple, AgpmBuddy ops 10 à 14) : contraintes `MentorConstrict` et effet « inventaire
     vidé » inconnus ; en attente d'une source fiable.
 

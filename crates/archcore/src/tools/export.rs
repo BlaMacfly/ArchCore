@@ -109,11 +109,14 @@ fn cells(line: &[u8]) -> Vec<&[u8]> {
 
 /// Cellule écrite : valeur `value` de la base, sauf un texte traduit du dossier de langue (`own`, cellule du fichier
 /// du dossier, non numérique et différente de celle de ini/ `ini`), ou les octets d'origine quand la valeur est la
-/// même (texte égal ou même nombre). Pour ini/ lui-même, `own` est `ini`.
+/// même (texte égal ou même nombre). Pour ini/ lui-même, `own` est `ini`. Une cellule restée en coréen dans un dossier
+/// qui n'est ni coréen ni chinois (`webzen::looks_korean` ; noms d'objets d'Archonia dans ini_ja) n'est pas une
+/// traduction : la valeur de la base la remplace, sauf si elle est elle-même en coréen.
 pub fn overlay_cell(value: &str, ini: Option<&[u8]>, own: Option<&[u8]>, e: &'static Encoding) -> Vec<u8> {
     let (lang, base) = (own, own);
+    let korean_left = |l: &[u8]| e != encoding_rs::EUC_KR && e != encoding_rs::GBK && super::webzen::looks_korean(trim(l)) && !super::webzen::has_hangul(value);
     if let (Some(i), Some(l)) = (ini, lang) {
-        if l != i && number(l).is_none() && !trim(l).is_empty() {
+        if l != i && number(l).is_none() && !trim(l).is_empty() && !korean_left(l) {
             return l.to_vec();
         }
     }
@@ -838,10 +841,31 @@ pub fn export_files(data: &Data, game: &Path) -> Vec<(String, Vec<u8>)> {
     files
 }
 
+/// Fichier d'ini/ (CP949) converti en `e` cellule par cellule ; une cellule en coréen garde ses octets.
+fn recode_keep_korean(ini: &[u8], e: &'static Encoding) -> Vec<u8> {
+    let mut out = Vec::with_capacity(ini.len());
+    for (i, line) in ini.split(|c| *c == b'\n').enumerate() {
+        if i > 0 {
+            out.push(b'\n');
+        }
+        for (j, c) in line.split(|c| *c == b'\t').enumerate() {
+            if j > 0 {
+                out.push(b'\t');
+            }
+            let t = decode(c, encoding_rs::EUC_KR);
+            if super::webzen::has_hangul(&t) { out.extend_from_slice(c) } else { out.extend(encode(&t, e)) }
+        }
+    }
+    out
+}
+
 /// Textes du client des dossiers de langue (`textes.rs`) : cellules restées en anglais traduites par Webzen, par la
 /// mémoire de la langue (lignes déjà traduites par Webzen ou le client) et par ArchCore. Fichier de départ : celui que
 /// l'export vient d'écrire pour le dossier, sinon la copie du dossier de langue du client, sinon celui d'ini/ (dossier
-/// que le client n'a pas : ini_pt). Un fichier sans cellule traduite n'est écrit que s'il l'était déjà.
+/// que le client n'a pas : ini_pt). Un fichier sans cellule traduite n'est écrit que s'il l'était déjà. Les messages
+/// qu'ini/ garde en coréen (boutique, PvP, couvre-feu…) sont traduits par les lignes d'ArchCore dont le texte d'origine
+/// est ce coréen, dans les dossiers de langue puis dans ini/ lui-même (anglais, traité en dernier : les autres dossiers
+/// comparent leurs cellules à celles d'origine d'ini/).
 fn texts_into(data: &Data, game: &Path, folders: &[String], files: &mut Vec<(String, Vec<u8>)>) {
     use super::textes;
     let mut langs: Vec<String> = folders.iter().filter(|f| !f.eq_ignore_ascii_case("ini")).cloned().collect();
@@ -850,7 +874,15 @@ fn texts_into(data: &Data, game: &Path, folders: &[String], files: &mut Vec<(Str
             langs.push(folder.to_string());
         }
     }
+    langs.push("ini".to_string());
     let euc = |b: &[u8]| decode(b, encoding_rs::EUC_KR);
+    // Textes qu'ini/ garde en coréen : une cellule d'un dossier de langue qui a les mêmes octets se lit en CP949.
+    let korean: std::collections::HashSet<String> = textes::FILES
+        .iter()
+        .filter_map(|f| client_file(&game.join("ini"), f).map(|(_, b)| textes::cells(&b, f, euc)))
+        .flat_map(|c| c.into_values())
+        .filter(|t| super::webzen::has_hangul(t))
+        .collect();
     let exported = |files: &[(String, Vec<u8>)], dir: &str, file: &str| {
         files.iter().position(|(p, _)| p.eq_ignore_ascii_case(&format!("{dir}/{file}"))).map(|i| (i, files[i].0.rsplit('/').next().unwrap_or(file).to_string(), files[i].1.clone()))
     };
@@ -858,7 +890,11 @@ fn texts_into(data: &Data, game: &Path, folders: &[String], files: &mut Vec<(Str
         let code = folder_language(&folder.to_ascii_lowercase()).to_string();
         // Cellules du dossier : page de code du dossier (Shift-JIS, GBK…), sauf Windows-1252 où du coréen peut rester.
         let enc = folder_encoding(&folder);
-        let cell = |b: &[u8]| if enc == encoding_rs::WINDOWS_1252 { super::webzen::cell_text(b) } else { decode(b, enc) };
+        let cell = |b: &[u8]| match enc {
+            e if e == encoding_rs::WINDOWS_1252 => super::webzen::cell_text(b),
+            e if e == encoding_rs::EUC_KR => euc(b),
+            _ => Some(euc(b)).filter(|k| korean.contains(k.trim())).unwrap_or_else(|| decode(b, enc)),
+        };
         let webzen: Vec<(&str, textes::Texts)> = textes::FILES.iter().map(|f| (*f, textes::stored(&data.texts, &textes::table_name(f, &code)))).collect();
         let ours: BTreeMap<String, String> = textes::stored(&data.texts, &textes::lines_name(&code));
         if webzen.iter().all(|(_, t)| t.is_empty()) && ours.is_empty() {
@@ -884,12 +920,13 @@ fn texts_into(data: &Data, game: &Path, folders: &[String], files: &mut Vec<(Str
             let ini = exported(files, "ini", file).map(|(_, n, b)| (n, b)).or_else(|| client_file(&game.join("ini"), file));
             let Some((ini_name, ini_bytes)) = ini else { continue };
             let english = textes::cells(&ini_bytes, file, euc);
-            // Fichier d'ini/ : converti en entier dans la page de code du dossier (le coréen qu'il garde devient « ? »).
+            // Fichier d'ini/ : converti dans la page de code du dossier, sauf ses cellules restées en coréen, gardées en
+            // CP949 pour que les lignes d'ArchCore les traduisent.
             let (slot, name, bytes) = match exported(files, &folder, file) {
                 Some((i, n, b)) => (Some(i), n, b),
                 None => match client_file(&game.join(&folder), file) {
                     Some((n, b)) => (None, n, b),
-                    None => (None, ini_name, encode(&euc(&ini_bytes), folder_encoding(&folder))),
+                    None => (None, ini_name, recode_keep_korean(&ini_bytes, folder_encoding(&folder))),
                 },
             };
             let (out, n, l) = textes::apply(&bytes, file, cell, enc, webzen, &memory, &english);
@@ -905,7 +942,11 @@ fn texts_into(data: &Data, game: &Path, folders: &[String], files: &mut Vec<(Str
             }
         }
         let rejected = if rejected > 0 { format!(" ; {rejected} ligne(s) d'ArchCore écartée(s) (nombres différents)") } else { String::new() };
-        println!("  · {folder} : {cells} texte(s) du client traduit(s) dans {written} fichier(s), {left} encore en anglais{rejected}");
+        if folder == "ini" {
+            println!("  · ini : {cells} texte(s) resté(s) en coréen traduit(s) dans {written} fichier(s){rejected}");
+        } else {
+            println!("  · {folder} : {cells} texte(s) du client traduit(s) dans {written} fichier(s), {left} encore en anglais{rejected}");
+        }
     }
 }
 
@@ -995,6 +1036,39 @@ mod tests {
         let (name, bytes) = files.iter().find(|(n, _)| n.eq_ignore_ascii_case("ini_ja/uimessage.txt")).expect("fichier japonais écrit");
         let text = decode(bytes, encoding_rs::SHIFT_JIS);
         assert!(text.contains("1\tおかえりなさい。\\n幸運を。\r\n2\t幸運を。\r\n3\tまたね。"), "{name} : {text}");
+    }
+
+    #[test]
+    fn messages_restes_en_coreen() {
+        // ini/ garde « 전쟁길드 » en coréen, copié tel quel dans ini_ja et ini_zh ; ini_pt est fabriqué depuis ini/.
+        let game = std::env::temp_dir().join(format!("archcore-textes-ko-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&game);
+        let kr = encoding_rs::EUC_KR.encode("전쟁길드").0.into_owned();
+        let file = |rest: &str| [b"Key\tText\r\n1\t".as_slice(), &kr, b"\r\n2\t", rest.as_bytes(), b"\r\n"].concat();
+        for (dir, rest) in [("ini", "See you."), ("ini_ja", "See you."), ("ini_zh", "See you.")] {
+            std::fs::create_dir_all(game.join(dir)).unwrap();
+            std::fs::write(game.join(dir).join("uimessage.txt"), file(rest)).unwrap();
+        }
+        let mut d = Data::default();
+        for (code, t) in [("en", "War Guild"), ("ja", "戦争ギルド"), ("zh-CN", "战争行会"), ("pt-BR", "Guilda de Guerra")] {
+            d.texts.insert(super::super::textes::lines_name(code), format!(r#"{{"전쟁길드":"{t}"}}"#));
+        }
+        d.texts.insert(super::super::textes::table_name("uimessage.txt", "pt-BR"), "{}".into());
+        let mut files = Vec::new();
+        texts_into(&d, &game, &["ini".into(), "ini_ja".into(), "ini_zh".into()], &mut files);
+        let _ = std::fs::remove_dir_all(&game);
+        let get = |n: &str, e: &'static Encoding| decode(&files.iter().find(|(f, _)| f.eq_ignore_ascii_case(n)).unwrap_or_else(|| panic!("{n} écrit")).1, e);
+        assert!(get("ini/uimessage.txt", encoding_rs::EUC_KR).contains("1\tWar Guild\r\n2\tSee you."));
+        assert!(get("ini_ja/uimessage.txt", encoding_rs::SHIFT_JIS).contains("1\t戦争ギルド\r\n"));
+        assert!(get("ini_zh/uimessage.txt", encoding_rs::GBK).contains("1\t战争行会\r\n"));
+        assert!(get("ini_pt/uimessage.txt", encoding_rs::WINDOWS_1252).contains("1\tGuilda de Guerra\r\n"), "coréen gardé par la conversion d'ini/");
+        // Nom d'objet resté en coréen dans ini_ja : la valeur de la base (anglais) le remplace ; pas en GBK.
+        let ko = encoding_rs::EUC_KR.encode("방패공격의 기원석").0.into_owned();
+        assert_eq!(overlay_cell("Shield Stone", Some(b"Shield Stone"), Some(&ko), encoding_rs::SHIFT_JIS), b"Shield Stone".to_vec());
+        assert_eq!(overlay_cell("Shield Stone", Some(b"Shield Stone"), Some(&ko), encoding_rs::GBK), ko);
+        assert_eq!(overlay_cell("방패", Some(b"x"), Some(&ko), encoding_rs::SHIFT_JIS), ko, "valeur de la base en coréen : cellule gardée");
+        let ja = encoding_rs::SHIFT_JIS.encode("盾の祈りの石").0.into_owned();
+        assert_eq!(overlay_cell("Shield Stone", Some(b"Shield Stone"), Some(&ja), encoding_rs::SHIFT_JIS), ja, "japonais gardé");
     }
 
     #[test]

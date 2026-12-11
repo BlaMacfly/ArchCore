@@ -188,8 +188,7 @@ dossier (Shift-JIS, GBK) ; les lignes d'Archonia y nourrissent la mémoire. Arch
 3 406 en japonais (`ja.tsv`) et 4 331 en chinois simplifié (`zh-CN.tsv`), en gardant les noms en anglais comme
 Archonia, les nombres en chiffres de l'anglais tels quels, et en caractères les nombres que l'anglais écrit en
 lettres (« three skills », « July 28 »). À l'export, 4 311 cellules sont traduites dans `ini_ja` et 6 232 dans
-`ini_zh` ; restent en anglais 227 cellules en japonais et 139 en chinois (noms, commandes, identifiants). Une
-quarantaine de cellules qu'Archonia a laissées en coréen dans `ini_ja` restent telles quelles.
+`ini_zh` ; restent en anglais 227 cellules en japonais et 139 en chinois (noms, commandes, identifiants).
 
 Quêtes en japonais et en chinois (10 décembre 2026) : ArchCore a traduit tous les textes de quêtes, soit
 27 232 textes de 3 235 quêtes par langue (lignes `quest` de `ja.tsv` et `zh-CN.tsv`). Les quêtes dont la source
@@ -197,6 +196,16 @@ est coréenne sont traduites depuis la traduction anglaise d'ArchCore, avec le t
 propres (PNJ, monstres, objets, lieux, races, classes) restent en anglais, comme dans la mémoire d'Archonia ;
 « Gold » devient ゴールド et 金币, « Ascetic » 苦行者 en chinois. À l'export, `QuestTemplate.ini` est écrit en
 Shift-JIS dans `ini_ja` et en GBK dans `ini_zh` ; les cellules restées en anglais sont des noms (zones, objets).
+
+Textes restés en coréen (11 décembre 2026) : `ini/` lui-même garde 31 textes en coréen (messages de boutique, de PvP,
+de couvre-feu, types de guilde, une réplique de PNJ, le libellé « Options »), copiés tels quels dans les dossiers de
+langue. ArchCore les traduit dans les sept langues (lignes `line` dont le texte d'origine est le coréen, dans
+`en.tsv` comme ailleurs). L'export traite `ini/` en dernier ; dans `ini_ja` et `ini_zh`, une cellule qui a les octets
+d'un texte coréen d'`ini/` se lit en CP949, et `ini_pt`, fabriqué depuis `ini/`, garde ces cellules en CP949 au lieu
+de les changer en « ? ». Les 616 noms d'objets qu'Archonia a laissés en coréen dans `ini_ja/itemdatatable.txt`
+prennent le nom anglais de la base (`webzen::looks_korean` : une cellule restée en coréen d'un dossier ni coréen ni
+chinois n'est pas une traduction). Restent en coréen, voulus : les noms de régions de `RegionTemplate.ini` (clés du
+glossaire), les en-têtes de `npcdialog.txt` et les alias de commandes tapés au clavier coréen (`sysstr.txt`).
 
 Dossiers de langue de Webzen : une cellule est lue en coréen (CP949) quand ses octets hauts forment surtout des
 syllabes hangûl, même avec un « … » isolé au milieu ; sinon en Windows-1252. Des textes comme « ¡Descuento… »,

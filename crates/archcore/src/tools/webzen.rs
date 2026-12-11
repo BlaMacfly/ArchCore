@@ -78,14 +78,12 @@ pub fn has_hangul(s: &str) -> bool {
     s.chars().any(|c| ('\u{AC00}'..='\u{D7A3}').contains(&c) || ('\u{3131}'..='\u{318E}').contains(&c))
 }
 
-/// Cellule d'un dossier de langue : coréen (CP949) si ses octets hauts forment surtout des syllabes hangûl de KS X 1001
-/// (B0-C8 puis A1-FE), même avec un octet isolé (« … » 0x85 au milieu d'une réplique restée en coréen) ; sinon
-/// Windows-1252 (« ¡D », « Än » ou « Ão » se lisent aussi en hangûl étendu de CP949), où les guillemets et apostrophes
-/// typographiques de KS X 1001 restés dans le texte (A1 AE-AF ‘ ’, A1 B0-B1 “ ”, lus « ¡® ¡¯ ¡° ¡± ») redeviennent
-/// ' et ", et les points de suspension (A1 A6 …, A1 AD ∼ employé comme tel, « ¡­ ») « ... ».
-pub fn cell_text(b: &[u8]) -> String {
+/// Octets restés en coréen (CP949) : leurs octets hauts forment surtout des syllabes hangûl de KS X 1001 (B0-C8 puis
+/// A1-FE). Sûr pour Windows-1252 et Shift-JIS (le coréen s'y lit en katakana demi-chasse), pas pour GBK, dont les
+/// sinogrammes courants occupent les mêmes octets.
+pub fn looks_korean(b: &[u8]) -> bool {
     if b.is_ascii() {
-        return String::from_utf8_lossy(b).into_owned();
+        return false;
     }
     let (mut ks, mut other, mut i) = (0usize, 0usize, 0);
     while i < b.len() {
@@ -100,7 +98,19 @@ pub fn cell_text(b: &[u8]) -> String {
             }
         }
     }
-    if (ks >= 2 || (ks == 1 && !b.iter().any(u8::is_ascii_alphabetic))) && 2 * ks >= other {
+    (ks >= 2 || (ks == 1 && !b.iter().any(u8::is_ascii_alphabetic))) && 2 * ks >= other
+}
+
+/// Cellule d'un dossier de langue : coréen (CP949) si ses octets hauts forment surtout des syllabes hangûl de KS X 1001
+/// (B0-C8 puis A1-FE), même avec un octet isolé (« … » 0x85 au milieu d'une réplique restée en coréen) ; sinon
+/// Windows-1252 (« ¡D », « Än » ou « Ão » se lisent aussi en hangûl étendu de CP949), où les guillemets et apostrophes
+/// typographiques de KS X 1001 restés dans le texte (A1 AE-AF ‘ ’, A1 B0-B1 “ ”, lus « ¡® ¡¯ ¡° ¡± ») redeviennent
+/// ' et ", et les points de suspension (A1 A6 …, A1 AD ∼ employé comme tel, « ¡­ ») « ... ».
+pub fn cell_text(b: &[u8]) -> String {
+    if b.is_ascii() {
+        return String::from_utf8_lossy(b).into_owned();
+    }
+    if looks_korean(b) {
         return encoding_rs::EUC_KR.decode_without_bom_handling(b).0.into_owned();
     }
     let mut w = Vec::with_capacity(b.len());
@@ -522,6 +532,8 @@ mod tests {
         assert_eq!(cell_text(b"c'est lent\xa1\xad Il faut"), "c'est lent... Il faut");
         assert_eq!(cell_text(b"\xa1\xb0L\xa1\xaf\xe9p\xe9e\xa1\xb1"), "\"L'épée\"");
         assert!(has_hangul("마을") && !has_hangul("Söldner"));
+        let ko = encoding_rs::EUC_KR.encode("방패공격의 기원석").0;
+        assert!(looks_korean(&ko) && !looks_korean(&encoding_rs::SHIFT_JIS.encode("おかえりなさい").0) && !looks_korean(b"\xc4nderung"));
     }
 
     #[test]

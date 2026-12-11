@@ -497,8 +497,9 @@
 9. Finish the translation: client texts (items, options, skills, NPC lines, messages) completed in French, German,
    Spanish and Portuguese on December 10, 2026 ([[Translation|EN-Translation]] page); short quest
    lines left in English translated the same day; Japanese and Chinese client texts translated the same
-   day, as were quests in Japanese and Chinese; the cells Archonia left in Korean in the client language folders
-   remain.
+   day, as were quests in Japanese and Chinese; messages left in Korean in every folder (English included) and the
+   Korean item names of the Japanese folder handled on December 11, 2026. Only intended keys stay in Korean (glossary
+   region names, headers, Korean-keyboard command aliases).
 10. "Buddy" relation (mentor and disciple, AgpmBuddy ops 10 to 14): the `MentorConstrict` limits and the "inventory
     emptied" effect are unknown; waiting for a reliable source.
 

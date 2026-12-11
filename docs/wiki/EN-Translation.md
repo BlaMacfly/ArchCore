@@ -181,8 +181,7 @@ Japanese and Chinese (December 10, 2026): `ini_ja` and `ini_zh` cells are read i
 (`ja.tsv`) and 4,331 in Simplified Chinese (`zh-CN.tsv`), keeping names in English like Archonia, the English
 numbers written in digits as they are, and numbers the English spells out ("three skills", "July 28") in
 characters. On export, 4,311 cells are translated in `ini_ja` and 6,232 in `ini_zh`; 227 cells stay in English in
-Japanese and 139 in Chinese (names, commands, identifiers). About forty cells Archonia left in Korean in `ini_ja`
-stay as they are.
+Japanese and 139 in Chinese (names, commands, identifiers).
 
 Quests in Japanese and Chinese (December 10, 2026): ArchCore translated every quest text, 27,232 texts from 3,235
 quests per language (`quest` rows of `ja.tsv` and `zh-CN.tsv`). Quests whose source is Korean are translated from
@@ -190,6 +189,16 @@ ArchCore's English translation, with the Korean text as the original. Proper nam
 races, classes) stay in English, as in Archonia's memory; "Gold" becomes ゴールド and 金币, "Ascetic" 苦行者 in
 Chinese. On export, `QuestTemplate.ini` is written in Shift-JIS in `ini_ja` and GBK in `ini_zh`; the cells left in
 English are names (areas, items).
+
+Texts left in Korean (December 11, 2026): `ini/` itself keeps 31 texts in Korean (shop, PvP and curfew messages, guild
+types, one NPC line, the "Options" label), copied as they are into the language folders. ArchCore translates them in
+all seven languages (`line` rows whose original is the Korean text, in `en.tsv` as elsewhere). The export handles
+`ini/` last; in `ini_ja` and `ini_zh`, a cell with the bytes of a Korean text of `ini/` is read as CP949, and
+`ini_pt`, built from `ini/`, keeps those cells in CP949 instead of turning them into "?". The 616 item names Archonia
+left in Korean in `ini_ja/itemdatatable.txt` take the English name from the database (`webzen::looks_korean`: a cell
+left in Korean in a folder that is neither Korean nor Chinese is not a translation). Intentionally left in Korean:
+region names of `RegionTemplate.ini` (glossary keys), the `npcdialog.txt` headers and the command aliases typed on a
+Korean keyboard (`sysstr.txt`).
 
 Webzen language folders: a cell is read as Korean (CP949) when its high bytes mostly form hangul syllables, even with
 an isolated "…" in the middle; otherwise as Windows-1252. Texts such as "¡Descuento…", "Ändern" or "Água" are thus no
