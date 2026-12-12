@@ -527,8 +527,9 @@
 - **PlayerBots** : module facultatif [ArchBot](https://github.com/BlaMacfly/ArchBot), sur le modèle des
   PlayerBots des serveurs World of Warcraft : bots autonomes qui chassent, ramassent, progressent et vont vers des
   terrains de chasse de leur niveau (à pied ou par un portail), rachètent leurs potions (et leurs flèches) et vendent leur butin chez les marchands, font réparer
-  leur équipement, soignent et renforcent leur groupe, compagnons engagés par les joueurs (`/bot hire`). Il se branche
-  sur ArchCore par un patch de points d'accroche (à jour pour `aa56905`, 12 décembre 2026). Reste : quêtes.
+  leur équipement, soignent et renforcent leur groupe, prennent et rendent des quêtes de chasse, compagnons engagés
+  par les joueurs (`/bot hire`). Il se branche sur ArchCore par un patch de points d'accroche (à jour pour `aa56905`,
+  12 décembre 2026). Reste : quêtes de ramassage et de messager, achat d'équipement, groupes de bots.
 - **AddOns intégrés au client** : livrer avec ArchRust des AddOns prêts à l'emploi, intégrés au client et
   activables depuis le jeu, en s'appuyant sur le système d'AddOns Lua déjà en place. Premier AddOn :
   [ArchCoreAdmin](https://github.com/BlaMacfly/ArchCoreAdmin), le panneau MJ.
