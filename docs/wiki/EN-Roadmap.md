@@ -509,7 +509,7 @@
   PlayerBots of World of Warcraft servers: autonomous bots that hunt, loot, level up and travel to hunting grounds
   of their level (on foot or through a portal), buy potions (and arrows) and sell their loot at merchants, get their gear repaired, heal and buff their party,
   take and return hunting, gathering and messenger quests, and companions hired by players (`/bot hire`). It plugs into ArchCore through a
-  patch of hooks (up to date for `aa56905`, 12 December 2026). Still to do: quest items to buy or find, buying
+  patch of hooks (up to date for `aa56905`, 12 December 2026). Still to do: quest items to find, buying
   gear, bot parties.
 - **Add-ons built into the client**: ship ready-to-use add-ons with ArchRust, built into the client and
   enabled from the game, on top of the Lua add-on system already in place. First add-on:
