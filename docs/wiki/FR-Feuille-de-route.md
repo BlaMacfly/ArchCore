@@ -529,7 +529,7 @@
   terrains de chasse de leur niveau (à pied ou par un à trois portails à la suite), rachètent leurs potions (et leurs flèches) et vendent leur butin chez les marchands, font réparer
   leur équipement, soignent et renforcent leur groupe, se groupent entre eux (tank, dégâts, soigneur), achètent leur équipement, prennent et rendent des quêtes de chasse, de ramassage, de récolte, de cuisine, d'alchimie et de messager, compagnons engagés
   par les joueurs (`/bot hire`). Il se branche sur ArchCore par un patch de points d'accroche (à jour pour `aa56905`,
-  12 décembre 2026). Population selon l'heure (`PopulationByHour`, 14 décembre 2026). Reste (facultatif) : pont vers un modèle d'IA.
+  12 décembre 2026). Population selon l'heure (`PopulationByHour`, 14 décembre 2026). Réponses en langage naturel par l'API Claude aux chuchotements libres (`ArchBot.Claude.*`, désactivé par défaut, clé requise, 14 décembre 2026).
 - **AddOns intégrés au client** : livrer avec ArchRust des AddOns prêts à l'emploi, intégrés au client et
   activables depuis le jeu, en s'appuyant sur le système d'AddOns Lua déjà en place. Premier AddOn :
   [ArchCoreAdmin](https://github.com/BlaMacfly/ArchCoreAdmin), le panneau MJ.
