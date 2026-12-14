@@ -526,7 +526,7 @@
 
 - **PlayerBots** : module facultatif [ArchBot](https://github.com/BlaMacfly/ArchBot), sur le modèle des
   PlayerBots des serveurs World of Warcraft : bots autonomes qui chassent, ramassent, progressent et vont vers des
-  terrains de chasse de leur niveau (à pied ou par un portail), rachètent leurs potions (et leurs flèches) et vendent leur butin chez les marchands, font réparer
+  terrains de chasse de leur niveau (à pied ou par un à trois portails à la suite), rachètent leurs potions (et leurs flèches) et vendent leur butin chez les marchands, font réparer
   leur équipement, soignent et renforcent leur groupe, se groupent entre eux (tank, dégâts, soigneur), achètent leur équipement, prennent et rendent des quêtes de chasse, de ramassage, de récolte, de cuisine, d'alchimie et de messager, compagnons engagés
   par les joueurs (`/bot hire`). Il se branche sur ArchCore par un patch de points d'accroche (à jour pour `aa56905`,
   12 décembre 2026). Population selon l'heure (`PopulationByHour`, 14 décembre 2026). Reste (facultatif) : pont vers un modèle d'IA.
