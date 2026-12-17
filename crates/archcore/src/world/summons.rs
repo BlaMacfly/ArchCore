@@ -12,7 +12,8 @@
 //!                                 ou demander son arrêt (AGPMITEM op 23) le renvoie
 //!   Familier d'un objet de l'inventaire Cash (statut 51) : sa sortie passe l'objet « en cours d'utilisation » (AGPMITEM
 //!     op 26, mini Cash à 1), son départ, quelle qu'en soit la cause, le repasse à 0 ; le sac du familier suit
-//!     (`pet_bag.rs`).
+//!     (`pet_bag.rs`). Les bonus de sa compétence (« point.* », « percent.* », « bonus_exp » : « Pet Ramda, Damage +5 »
+//!     dans skilltooltip.txt) vont au maître tant qu'il est sorti, comme une passive (`sync_pet_bonus`).
 //!   Apparition, dans cet ordre (exigé par le client) : vue de la créature (0x42 op 1, facteurs), son état spécial
 //!     (AGPMCHARACTER op 1, champ 17 : 0x800 pour les types 1 et 8, 0xC00 pour le type 4), puis l'op 0 au maître et à
 //!     ceux qui la voient (aussi à chaque joueur qui l'aperçoit ensuite).
@@ -37,8 +38,7 @@
 //!   sol qui la suit (Lightning Trap, Tuuga, Holy Ground), ou passive à chance dont l'effet additionnel se pose sur le
 //!   monstre qu'elle touche (Griolli…).
 //! - Non faits : apprivoisement (type 2 : aucune compétence d'apprivoisement dans les tables de l'épisode 8, ni dans le
-//!   client), Call on Nature et Evil Light (7 : pas de TID de créature), pièges de faille (11), renforcements des
-//!   familiers (colonnes « point.* » de leur compétence). Endurance des familiers (« StaminaPoint », « StartStamina »,
+//!   client), Call on Nature et Evil Light (7 : pas de TID de créature), pièges de faille (11). Endurance des familiers (« StaminaPoint », « StartStamina »,
 //!   Pet Feed « StaminaCure ») : volontairement pas faite, le familier reste « Immortal » comme l'affiche Archonia, dont
 //!   la jauge d'endurance n'a pas de données et qui ne range pas l'op 29.
 
@@ -628,6 +628,22 @@ fn announce_limit(st: &mut WorldState, owner: u32, at_least: i64) {
     }
 }
 
+/// Bonus du familier : sa compétence est une passive de son maître tant qu'il est sorti (`skills::sync_passives`).
+/// Revu à chaque tour : le familier part de bien des façons (rappel, mort du maître, objet vendu).
+fn sync_pet_bonus(ctx: &WorldCtx, st: &mut WorldState) {
+    let pets: HashMap<u32, u32> = st.summons.list.values().filter(|s| s.kind == kind::PET).map(|s| (s.owner, s.skill_tid)).collect();
+    let changed: Vec<u32> = st.players.iter().filter(|(_, p)| p.in_game && p.skills.pet_skill != pets.get(&p.ch.id).copied()).map(|(sid, _)| *sid).collect();
+    for sid in changed {
+        let Some(p) = st.players.get_mut(&sid) else { continue };
+        p.skills.pet_skill = pets.get(&p.ch.id).copied();
+        let (caster_tid, form) = (p.ch.template_id, super::skills::form_class(&p.factors));
+        if super::skills::sync_passives(&ctx.skills, p.gear.skill_levels, &mut p.skills, caster_tid, form) {
+            info!("[invocation] {} : bonus du familier {}", p.ch.name, if p.skills.pet_skill.is_some() { "actifs" } else { "retirés" });
+            super::equipment::refresh_factors(ctx, st, sid);
+        }
+    }
+}
+
 /// AGPMITEM op 3 d'un objet à compétence d'invocation : familier (renvoyé si l'objet le tient déjà), parchemin (un
 /// exemplaire consommé).
 pub async fn use_item(ctx: &WorldCtx, st: &mut WorldState, sid: u32, item: &InventoryItem, u: super::items::UseSkill, now: Instant) -> anyhow::Result<()> {
@@ -773,6 +789,7 @@ pub async fn step(ctx: &WorldCtx, st: &mut WorldState, now: Instant) -> anyhow::
             },
         }
     }
+    sync_pet_bonus(ctx, st);
     Ok(())
 }
 

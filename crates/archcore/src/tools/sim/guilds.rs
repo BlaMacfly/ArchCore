@@ -1,6 +1,6 @@
 //! `archcore sim guildlead` : direction de la guilde (liste des guildes, agrandissement, second, passation).
 
-use super::{enter_world, o, step, InWorld, Recv};
+use super::{addon_send, enter_world, enter_world_with, o, step, InWorld, Recv};
 use crate::config::Config;
 use archcore_net::schema::{self, chat_type, mini};
 use archcore_net::{build_mini, decode_mini, Fields};
@@ -30,8 +30,9 @@ pub async fn guild_lead(ua: &str, pa: &str, ca: &str, ub: &str, pb: &str, cb: &s
     let cfg = crate::config::load()?;
     let gd = &schema::GUILD;
     step(&format!("{ca}, {cb} et {LEAD_HELPERS} comptes d'appoint entrent en jeu"));
-    let mut a = enter_world(&cfg, ua, pa, ca, "A-").await?;
-    let mut b = enter_world(&cfg, ub, pb, cb, "B-").await?;
+    // Extensions ArchRust : messages d'AddOn à la guilde.
+    let mut a = Box::pin(enter_world_with(&cfg, ua, pa, ca, "A-", true)).await?;
+    let mut b = Box::pin(enter_world_with(&cfg, ub, pb, cb, "B-", true)).await?;
     Box::pin(leave_old_guild(&mut a)).await?;
     Box::pin(leave_old_guild(&mut b)).await?;
     let mut helpers = Vec::new();
@@ -41,6 +42,7 @@ pub async fn guild_lead(ua: &str, pa: &str, ca: &str, ub: &str, pb: &str, cb: &s
         helpers.push(h);
     }
     Box::pin(lead_create(&mut a, &mut b, &mut helpers, ca, cb)).await?;
+    Box::pin(guild_addon(&mut a, &mut b, cb)).await?;
     Box::pin(lead_list(&mut a, ca)).await?;
     Box::pin(lead_increase(&mut a, &mut b, cb)).await?;
     Box::pin(lead_appoint(&mut a, &mut b, ca, cb)).await?;
@@ -206,6 +208,21 @@ async fn lead_list(a: &mut InWorld, ca: &str) -> anyhow::Result<()> {
     a.world.send(gd, Fields::new(gd).with(0, 28).with(1, a.cid).with(2, "Inexistante")).await?;
     a.world.expect_where(gsys(47), 3000, "guilde introuvable (code 47)").await?;
     println!("  ✓ recherche de {LEAD_NAME} (page rendue), « Inexistante » : code 47");
+    Ok(())
+}
+
+/// Message d'AddOn à la guilde : reçu par l'émetteur et par un membre.
+async fn guild_addon(a: &mut InWorld, b: &mut InWorld, cb: &str) -> anyhow::Result<()> {
+    use archcore_net::schema::{ext_channel, ext_op};
+    step("message d'AddOn à la guilde");
+    let s = &schema::ARCHCORE_EXT;
+    let from = a.cid as i64;
+    a.world.send(s, addon_send(1, b"SimGuilde", ext_channel::GUILD, None, b"a tous")).await?;
+    for w in [a, b] {
+        let r = w.world.expect_where(|p| p.is(s, Some(ext_op::ADDON_RECV)) && p.int(10) == Some(ext_channel::GUILD), 3000, "GUILD reçu").await?;
+        anyhow::ensure!(r.int(12) == Some(from) && r.fields().bytes(14) == Some(&b"a tous"[..]), "GUILD mal formé");
+    }
+    println!("  ✓ reçu par l'émetteur et par {cb}");
     Ok(())
 }
 

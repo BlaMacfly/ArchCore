@@ -158,8 +158,8 @@ answers `capabilities = "addon-msg/1"` with its limits.
 |---|---|---|---|
 | 1 | `WHISPER` | the character named in `target` | ✅ |
 | 2 | `SAY` | players within the sender's chat range, sender included: the same radius as normal chat (`World.ViewRadius`, 8000 units by default) | ✅ |
-| 3 | `PARTY` | the sender's party, sender included | answers `NOT_AVAILABLE` until parties exist |
-| 4 | `GUILD` | the sender's guild, sender included | same, until guilds exist |
+| 3 | `PARTY` | the sender's party, sender included | ✅ (no party: `NOT_IN_GROUP`) |
+| 4 | `GUILD` | the sender's guild, sender included | ✅ (no guild, or pending member: `NOT_IN_GROUP`) |
 | 5 | `RAID` | reserved | `NOT_AVAILABLE` |
 | 6 | `CHANNEL` | reserved (named channels) | `NOT_AVAILABLE` |
 | 7 | `SERVER` | the server itself, for future capabilities (`addon-data`, `server-script`) | `NOT_AVAILABLE` in version 1 |

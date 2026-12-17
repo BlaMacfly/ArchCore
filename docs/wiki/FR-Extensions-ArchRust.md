@@ -160,8 +160,8 @@ il répond `capabilities = "addon-msg/1"` avec ses limites.
 |---|---|---|---|
 | 1 | `WHISPER` | le personnage nommé dans `target` | ✅ |
 | 2 | `SAY` | les joueurs à portée de discussion de l'émetteur, émetteur compris : le même rayon que la discussion normale (`World.ViewRadius`, 8000 unités par défaut) | ✅ |
-| 3 | `PARTY` | le groupe de l'émetteur, émetteur compris | répond `NOT_AVAILABLE` tant que les groupes n'existent pas |
-| 4 | `GUILD` | la guilde de l'émetteur, émetteur compris | idem, en attendant les guildes |
+| 3 | `PARTY` | le groupe de l'émetteur, émetteur compris | ✅ (sans groupe : `NOT_IN_GROUP`) |
+| 4 | `GUILD` | la guilde de l'émetteur, émetteur compris | ✅ (sans guilde, ou membre en attente : `NOT_IN_GROUP`) |
 | 5 | `RAID` | réservé | `NOT_AVAILABLE` |
 | 6 | `CHANNEL` | réservé (canaux nommés) | `NOT_AVAILABLE` |
 | 7 | `SERVER` | le serveur lui-même, pour les capacités futures (`addon-data`, `server-script`) | `NOT_AVAILABLE` en version 1 |

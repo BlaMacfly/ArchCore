@@ -142,7 +142,22 @@ fn send(ctx: &WorldCtx, st: &mut WorldState, sid: u32, p: &Packet) {
                 }
             }
         }
-        // Groupes, guildes, raids, canaux nommés et messages au serveur : pas encore gérés.
+        // Le groupe ou la guilde de l'émetteur, lui compris (membres actifs, en jeu).
+        ext_channel::PARTY | ext_channel::GUILD => {
+            let members: Option<Vec<u32>> = if channel == ext_channel::PARTY {
+                st.parties.party_of(cid).map(|g| g.members.clone())
+            } else {
+                super::guild::active_members(st, cid)
+            };
+            let Some(members) = members else { return fail(st, sid, request_id, ext_result::NOT_IN_GROUP) };
+            let fields = recv_fields(&prefix, channel, None, cid, &name, &payload);
+            for other in members.iter().filter_map(|c| st.by_cid.get(c)).filter_map(|s| st.players.get(s)) {
+                if other.in_game && other.sess.has_capability(ADDON_MSG) {
+                    other.send(&schema::ARCHCORE_EXT, fields.clone());
+                }
+            }
+        }
+        // Raids, canaux nommés et messages au serveur : réservés par la spécification.
         _ => fail(st, sid, request_id, ext_result::NOT_AVAILABLE),
     }
 }

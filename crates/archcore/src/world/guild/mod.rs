@@ -495,6 +495,12 @@ fn send_to_guild(st: &WorldState, g: &Guild, except: Option<u32>, pkt: &[u8]) {
     }
 }
 
+/// Membres actifs de la guilde de `cid` (lui compris), en jeu ou non ; `None` s'il n'en a pas ou attend son admission.
+pub fn active_members(st: &WorldState, cid: u32) -> Option<Vec<u32>> {
+    let g = st.guilds.of(cid).filter(|g| g.members.get(&cid).is_some_and(Member::active))?;
+    Some(g.members.values().filter(|m| m.active()).map(|m| m.cid).collect())
+}
+
 /// Lien de `cid` à sa guilde, envoyé à lui et aux joueurs qui le voient.
 fn announce_link(st: &WorldState, cid: u32) {
     let Some(g) = st.guilds.of(cid) else { return };

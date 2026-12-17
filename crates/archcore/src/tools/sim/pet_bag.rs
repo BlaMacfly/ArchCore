@@ -55,6 +55,17 @@ async fn use_time(w: &mut InWorld, iid: i64, what: &str) -> anyhow::Result<i64> 
     in_use(&q).ok_or_else(|| anyhow::anyhow!("op 26 sans mini Cash"))
 }
 
+/// Force (en centièmes) des facteurs renvoyés au joueur (AGPMCHARACTER op 1).
+async fn strength_update(w: &mut InWorld, what: &str) -> anyhow::Result<i64> {
+    let (c, me) = (&schema::CHARACTER, w.cid as i64);
+    let strength = |q: &Recv| {
+        let f = decode_mini(&mini::CHAR_FACTORS, q.fields().bytes(7)?).ok()?;
+        decode_mini(&mini::FACTOR_STATUS, f.bytes(1)?).ok()?.int(1)
+    };
+    let q = w.world.expect_where(|q| q.is(c, Some(1)) && q.int(1) == Some(me) && strength(q).is_some(), 3000, what).await?;
+    strength(&q).ok_or_else(|| anyhow::anyhow!("{what} : facteurs sans force"))
+}
+
 /// Statut enregistré d'un objet.
 async fn stored(db: &crate::db::Databases, iid: i64) -> anyhow::Result<i64> {
     let row = db.characters.first("SELECT status FROM character_items WHERE id = ?", (iid,)).await?;
@@ -103,6 +114,7 @@ pub async fn run(user: &str, pass: &str, char_name: &str) -> anyhow::Result<()> 
     anyhow::ensure!(out.int(4) == Some(8), "type {:?}", out.int(4));
     anyhow::ensure!(use_time(&mut w, pet, "op 26 à la sortie").await? == 1, "mini Cash pas à 1");
     println!("  ✓ familier {pet_cid:#x} (type 8), op 26 : en cours d'utilisation");
+    let with_pet = strength_update(&mut w, "bonus du familier").await?;
 
     step("dépôt sur l'onglet du deuxième sac");
     w.world.send(it, Fields::new(it).with(0, 2).with(1, SUB).with(2, sword).with(4, me).with(7, grid([1, -1, -1]))).await?;
@@ -119,6 +131,9 @@ pub async fn run(user: &str, pass: &str, char_name: &str) -> anyhow::Result<()> 
     let kept = w.world.expect_where(|q| q.is(it, Some(2)) && q.int(2) == Some(sword), 3000, "retrait refusé").await?;
     anyhow::ensure!(kept.int(1) == Some(SUB) && stored(&db, sword).await? == 7, "épée sortie du sac fermé");
     println!("  ✓ op 1 et op 26 à 0 ; retrait refusé, épée toujours au statut 13 (base 7)");
+    let alone = strength_update(&mut w, "bonus du familier retirés").await?;
+    anyhow::ensure!(with_pet == alone + 100, "force {with_pet} avec Doogie, {alone} sans (Doogie Lv 1 : +1)");
+    println!("  ✓ force {}, {} avec Doogie (Doogie Lv 1 : +1)", alone / 100, with_pet / 100);
 
     step("« Auto Pick Up » coupé (op 30)");
     let m = &mini::ITEM_AUTO_PICK;

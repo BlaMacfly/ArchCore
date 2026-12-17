@@ -975,6 +975,8 @@ pub struct PlayerSkills {
     pub attach_sent: [i32; 8],
     /// Compétences du titre équipé (`Skill_Tid_*` de title_template, `titles.rs`) : passives au niveau 1 tant qu'il l'est.
     pub title_skills: Vec<u32>,
+    /// Compétence du familier sorti (`summons.rs`) : ses bonus vont au maître, au niveau 1, tant qu'il est là.
+    pub pet_skill: Option<u32>,
     /// Bits d'armes tenues (`requirement.rs`) : une passive qui en exige une autre ne compte pas.
     pub held: u32,
     /// Bonus de niveau de toutes les compétences envoyé au joueur (AGPMSKILL op 14).
@@ -1076,8 +1078,8 @@ pub async fn load(db: &Databases, catalog: &SkillCatalog, character_id: u32, nex
 }
 
 /// Recrée les effets des compétences passives connues (niveau courant) ; avec `form` (`form_class`), seulement celles
-/// que la classe de la forme admet ; puis ceux des compétences du titre équipé (niveau 1, quelle que soit leur nature :
-/// « <Title> Novice Knight »… sont des renforcements sans durée). Rend vrai si la liste a changé.
+/// que la classe de la forme admet ; puis ceux des compétences du titre équipé et du familier sorti (niveau 1, quelle que
+/// soit leur nature : « <Title> Novice Knight », « Ramda »… sont des renforcements sans durée). Rend vrai si la liste a changé.
 ///
 /// Une passive prend le bonus de niveau de toutes les compétences : `gear_levels` (options « skill_levelup » portées)
 /// et les effets à durée de type 1, comme un lancement ; ses propres bonus n'y comptent pas.
@@ -1101,7 +1103,7 @@ pub fn sync_passives(catalog: &SkillCatalog, gear_levels: i64, skills: &mut Play
             Effect { skill_id: s.id, tid: s.tid, level, caster_tid, duration_ms: 0, ends_at: None, mods: lv.mods, dot: None, status: 0, status_until: None, caster_sid: effects::MONSTER_CASTER, purge: None, classify: lv.classify },
         );
     }
-    for &tid in &skills.title_skills {
+    for tid in skills.title_skills.clone().into_iter().chain(skills.pet_skill) {
         let Some(lv) = catalog.get(tid).and_then(|t| t.level(1)).filter(|lv| !lv.mods.is_empty()) else { continue };
         effects::push(
             &mut skills.effects,
@@ -2861,6 +2863,16 @@ mod tests {
         assert!(sync_passives(&catalog, 0, &mut skills, 96, None));
         assert!(!sync_passives(&catalog, 0, &mut skills, 96, None), "inchangée");
         assert_eq!((skills.effects.len(), effects::total(&skills.effects).defense), (1, 20.0));
+        // Familier sorti (« Pet Rudolf, Damage +5, Defense +5 ») : ses bonus en plus, retirés quand il rentre.
+        let pet = serde_json::json!({ "summons_tid": "1507", "point.def_point_physical": "5", "point.dmg_min_physical": "5", "point.dmg_max_physical": "5" });
+        catalog.insert(SkillTemplate { tid: 803, name: "Rudolf".into(), attribute: 210, target: 100, summons: 8, levels: vec![SkillLevel::from_consts(&pet)], ..Default::default() });
+        skills.pet_skill = Some(803);
+        assert!(sync_passives(&catalog, 0, &mut skills, 96, None));
+        let total = effects::total(&skills.effects);
+        assert_eq!((total.defense, total.dmg_min, total.dmg_max), (25.0, 5.0, 5.0));
+        skills.pet_skill = None;
+        assert!(sync_passives(&catalog, 0, &mut skills, 96, None));
+        assert_eq!(effects::total(&skills.effects).defense, 20.0);
     }
 
     #[test]

@@ -1981,8 +1981,9 @@ target, otherwise monsters targeting him or it and players attacking them; in de
 nothing. Monsters it hits target it back (normal hits). A monster it kills is killed by the master (experience with
 party sharing, loot, quests; its damage counts as his). Player versus player: it only attacks a player its master may
 attack; attacking it follows the rules towards its master; never one's own; players' area skills do not hit it. End:
-duration, death, master dead (except fixed creatures), gone or teleported (portal, scroll, GM; a pet follows). Not
-done: taming, a pet's stop packet (unknown), pets' buffs.
+duration, death, master dead (except fixed creatures), gone or teleported (portal, scroll, GM; a pet follows). A
+pet in use gives its master the bonus of its item's skill (a passive, removed when it is recalled). Not done:
+taming, a pet's stop packet (unknown).
 
 ## Stylists (type 0x43, AgpmEventCharCustomize)
 

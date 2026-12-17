@@ -2066,7 +2066,9 @@ prennent pour cible (coups normaux). Un monstre qu'elle tue l'est par le maître
 butin, quêtes ; ses dégâts comptent pour lui). Combat entre joueurs : elle n'attaque un joueur que si son maître le
 peut ; l'attaquer suit les règles envers son maître ; jamais la sienne ; les compétences de zone des joueurs ne la
 touchent pas. Fin : durée, mort, maître mort (sauf créatures fixes), parti ou téléporté (portail, parchemin, MJ ; un
-familier le suit). Non faits : apprivoisement, paquet d'arrêt d'un familier (inconnu), renforcements des familiers.
+familier le suit). Un familier en cours d'utilisation donne à son maître le bonus de la
+compétence de son objet (une passive, retirée au rappel). Non faits : apprivoisement, paquet d'arrêt d'un familier
+(inconnu).
 
 ## Coiffeurs (type 0x43, AgpmEventCharCustomize)
 

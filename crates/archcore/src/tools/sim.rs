@@ -1088,7 +1088,31 @@ async fn addon(acc: &[(String, String, String); 3]) -> anyhow::Result<()> {
     a.world.send(s, addon_send(7, b"SimTest", ext_channel::SAY, None, &[b'z'; 256])).await?;
     expect_result(&mut a.world, 7, ext_result::MESSAGE_TOO_LONG, "charge de 256 octets").await?;
     a.world.send(s, addon_send(8, b"SimTest", ext_channel::PARTY, None, b"x")).await?;
-    expect_result(&mut a.world, 8, ext_result::NOT_AVAILABLE, "canal de groupe").await?;
+    expect_result(&mut a.world, 8, ext_result::NOT_IN_GROUP, "canal de groupe sans groupe").await?;
+    a.world.send(s, addon_send(10, b"SimTest", ext_channel::RAID, None, b"x")).await?;
+    expect_result(&mut a.world, 10, ext_result::NOT_AVAILABLE, "canal de raid (réservé)").await?;
+
+    step(&format!("message d'AddOn au groupe : {cc} (client d'origine) invite {ca}, puis {cb}"));
+    let pm = &schema::PARTY_MANAGEMENT;
+    // Niveau commun, donné par le MJ : la règle des 10 niveaux refuserait l'invitation.
+    let gm_say = |cid: u32, text: String| Fields::new(&schema::CHATTING).with(0, 0).with(1, cid).with(2, chat_type::NORMAL).with(6, crate::tools::to_cp1252(&text));
+    for name in [ca, cb, cc] {
+        c.world.send(&schema::CHATTING, gm_say(c.cid, format!("/level 20 \"{name}\""))).await?;
+    }
+    for w in [&mut a, &mut b] {
+        tokio::time::sleep(Duration::from_millis(300)).await;
+        c.world.send(pm, Fields::new(pm).with(0, 0).with(1, c.cid).with(2, w.cid)).await?;
+        w.world.expect_where(|q| q.is(pm, Some(0)), 3000, "invitation reçue").await?;
+        w.world.send(pm, Fields::new(pm).with(0, 2).with(1, w.cid).with(2, c.cid)).await?;
+        w.world.expect_where(|q| q.is(&schema::PARTY, Some(0)), 3000, "groupe formé").await?;
+    }
+    a.world.send(s, addon_send(11, b"SimTest", ext_channel::PARTY, None, b"au groupe")).await?;
+    for (w, n) in [(&mut a, ca), (&mut b, cb)] {
+        let r = w.world.expect_where(is_recv("SimTest", ext_channel::PARTY), 3000, "PARTY reçu").await?;
+        anyhow::ensure!(r.int(12) == Some(acid) && r.fields().bytes(14) == Some(&b"au groupe"[..]), "PARTY mal formé");
+        println!("  ✓ {n} reçoit le message de groupe");
+    }
+    c.world.send(&schema::CHATTING, gm_say(c.cid, format!("/level 5 \"{cb}\""))).await?;
 
     step(&format!("{cc} (sans HELLO) tente un message d'AddOn"));
     c.world.send(s, addon_send(1, b"SimTest", ext_channel::SAY, None, b"intrus")).await?;
