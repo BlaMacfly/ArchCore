@@ -10,7 +10,7 @@ dossier désigné par `ARCHCORE_CONF_DIR` (voir [[Configuration|FR-Configuration
 | `archcore db-init [--account nom mdp [mj]]` | Crée les bases, rejoue la base de référence et applique les migrations manquantes ; avec `--account`, crée ou met à jour un compte |
 | `archcore db-check` | Contrôle de cohérence, en lecture seule : versions du schéma, références entre bases, plages d'identifiants ; se termine en erreur sur une anomalie grave (voir [[Base de données\|FR-Base-de-donnees]]) |
 | `archcore decrypt [source] [destination]` | Déchiffre `Game/ini` (RC4, MD5(« 1111 »)) vers `data/client-ini` |
-| `archcore import [dossier] [--server dossier] [--webzen dossier [--traductions dossier]]` | Importe dans `archcore_world` les valeurs de l'épisode 8 (tables du serveur d'origine, `--server` ou `data/server-ini`, exigées) avec les noms, visuels et tables purement clientes de `data/client-ini` (CP949 → UTF-8, voir « Valeurs de l'épisode 8 » plus bas), la hauteur du sol depuis `world/b*x.ma2` du dossier Game (`map_height`, quelques minutes), les apparitions de monstres, le butin et la carte serveur ; avec `--webzen`, quêtes, courbe d'expérience, titres et maîtrises du client officiel de Webzen (voir « Source Webzen ») ; avec `--traductions`, les traductions d'ArchCore des textes de Webzen qu'une langue n'a pas (voir « Traductions d'ArchCore ») ; applique enfin la couche de contenu `content/*.sql`, note chaque source dans `import_run` et affiche le résumé des lignes gardées et écartées par table |
+| `archcore import [dossier] [--server dossier] [--webzen dossier [--traductions dossier]]` | Importe dans `archcore_world` les valeurs de l'épisode 8 (tables du serveur d'origine, `--server` ou `data/server-ini`, exigées) avec les noms, visuels et tables purement clientes de `data/client-ini` (CP949 → UTF-8, voir « Valeurs de l'épisode 8 » plus bas), la hauteur du sol depuis `world/b*x.ma2` du dossier Game (`map_height`, quelques minutes), les apparitions de monstres, le butin et la carte serveur ; avec `--webzen`, quêtes, courbe d'expérience, titres, maîtrises et astuces du client officiel de Webzen (voir « Source Webzen ») ; avec `--traductions`, les traductions d'ArchCore des textes de Webzen qu'une langue n'a pas (voir « Traductions d'ArchCore ») ; applique enfin la couche de contenu `content/*.sql`, note chaque source dans `import_run` et affiche le résumé des lignes gardées et écartées par table |
 | `archcore export-client-tables <dossier> [--game dossier]` | Écrit depuis la base monde les tables de valeurs au format du client, pour ArchRust (voir « Export pour le client ») |
 | `archcore migrate-ep8 [--apply \| --restore n]` | Rapport, puis migration des personnages existants vers les valeurs de l'épisode 8 (voir « Migration des personnages ») |
 | `archcore content` | Réapplique la couche de contenu `content/*.sql` à la base monde, sans réimporter (voir [[Base de données\|FR-Base-de-donnees]]) |
@@ -85,6 +85,15 @@ Le personnage (`sima` / `SimA` par défaut) reçoit 1000 pièces d'or et appara�
 (Anchorville). Le test ouvre sa boutique, vérifie la liste reçue, achète 3 petites potions de vie
 puis les revend. Il modifie l'or, la position et l'inventaire du personnage : à lancer lui aussi
 contre un serveur de test.
+
+```bash
+ARCHCORE_CONF_DIR=config/test archcore sim arrows [compte] [mdp] [personnage]
+```
+
+Flèches et carreaux, à 0,1 pièce l'unité (`simb` / `SimB` par défaut, 60 pièces d'or, près du
+marchand d'armes d'archer White à Anchorville). Comme dans le client, une pile coûte la partie
+entière de prix × quantité : 10 flèches coûtent 1 pièce, 100 en coûtent 10, 500 (50 pièces) sont
+refusées faute d'argent, 5 flèches ne coûtent rien. Suppose la région sans taxe.
 
 ```bash
 ARCHCORE_CONF_DIR=config/test archcore sim shrineshop [compte] [mdp] [personnage]
@@ -763,6 +772,7 @@ tables EP8 importées. Rien n'est copié dans le dépôt : l'import lit les fich
 | Expérience (`level_exp`) | `levelupexp.txt` | Niveaux 1 à 121, à la place de la table EP8 et du client ; au-delà de 2³² dès le niveau 113 (entiers 64 bits partout : base, serveur, paquets, ArchRust) |
 | Titres (`title_template`) | `titledatatable.txt`, `titlestringtable.txt` | 2 768 titres (Collector, Expert Collector, Natural Enemy, Addict, Killer, Advanced, Storyteller, Researcher), sans titre propre à Archonia ; écartés : coût, compétence ou cible d'une condition ou d'un effet hors EP8 (aucun) ; fichiers gardés rangés dans `client_table` pour l'export |
 | Maîtrises (`skill_mastery`) | `skillmastery_high.txt`, `skillmastery_heroic.txt` | Conditions et TID d'origine ; un seul arbre héroïque par classe (le second arbre du Berserker, mode berserk d'Archonia, n'est plus lu) |
+| Astuces (`client_table`) | `tiptext.txt` | 158 astuces du bandeau, rangées telles quelles pour l'export, à la place des 176 d'Archonia (taux de son serveur, Discord, réseaux sociaux, évènements) ; en anglais, comme dans les deux clients |
 
 `Title_Check_N` n'a pas le même sens dans les deux tables : Webzen y écrit le TID du premier titre de la famille qui
 définit la condition (son client lit la colonne telle quelle), Archonia un numéro de type. ArchCore garde le sens de
@@ -832,7 +842,8 @@ d'ArchRust (`server-data/` à côté de `realmlist.wtf`, lu avant les packs) :
   Webzen (`questtemplate.ini@<langue>`) ; groupes (`questgroup.ini`) : ceux de la base ; titres
   (`titledatatable.txt`, `titlestringtable.txt`) et maîtrises (`SkillMastery_High.txt`,
   `SkillMastery_Heroic.txt`) : fichiers rangés par l'import (Webzen), un titre traduit par le client gardant son
-  texte dans un dossier de langue ; `LevelUpExp.txt` : la courbe de la base (64 bits) ;
+  texte dans un dossier de langue ; astuces du bandeau (`tiptext.txt`) : celles de Webzen rangées par l'import, à la
+  place de celles d'Archonia (qui annoncent son serveur) ; `LevelUpExp.txt` : la courbe de la base (64 bits) ;
 - `tables.toml` à la racine : `format`, `fingerprint` (« sha256:… », chemins et contenus des fichiers),
   `software`, `generated`.
 

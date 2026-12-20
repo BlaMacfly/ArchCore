@@ -15,7 +15,8 @@
 //!        avec la colonne du ramassage sur les objets du monde.
 //!        Titres (titledatatable.txt, titlestringtable.txt) et maîtrises (SkillMastery_High.txt,
 //!        SkillMastery_Heroic.txt) : fichiers rangés par l'import dans client_table (Webzen), sinon lignes du client
-//!        gardées par l'import ; fenêtre des boss : lignes du client gardées.
+//!        gardées par l'import ; fenêtre des boss : lignes du client gardées. Astuces (TipText.txt) : celles de
+//!        Webzen rangées par l'import, à la place de celles d'Archonia (publicité de son serveur).
 //!   tables.toml : empreinte « sha256:… » des fichiers écrits (chemin et contenu), version d'ArchCore, date. Le
 //!        serveur monde l'annonce (capacité client-tables/1, HELLO_ACK champ 21) quand `Client.TablesDir`
 //!        désigne ce dossier.
@@ -33,11 +34,11 @@ use std::path::{Path, PathBuf};
 pub const MANIFEST_FILE: &str = "tables.toml";
 
 /// Tables exportées (noms du client). Les dossiers de langue n'ont que celles dont ils ont une copie.
-pub const TABLES: [&str; 23] = [
+pub const TABLES: [&str; 24] = [
     "itemdatatable.txt", "CharacterDataTable.txt", "itemoptiontable.txt", "itemruneattributetable.txt", "SKILLTEMPLATE.ini", "SKILL_SPEC.txt",
     "SKILL_CONST.txt", "Skill_Const2.txt", "RegionTemplate.ini", "questtemplate.ini", "titledatatable.txt", "RefineryItem2.txt", "ItemConvertTable.txt",
     "TeleportPoint.ini", "TeleportFee.txt", "LevelUpExp.txt", "GrowUpFactor.txt", "npc.ini", "questgroup.ini", "UIBoss.xml", "titlestringtable.txt",
-    "SkillMastery_High.txt", "SkillMastery_Heroic.txt",
+    "SkillMastery_High.txt", "SkillMastery_Heroic.txt", "TipText.txt",
 ];
 
 /// Page de code d'un dossier de tables du client.
@@ -365,6 +366,11 @@ pub fn write_ini_values(ini: &[u8], lang: Option<&[u8]>, text: &str, e: &'static
 
 /// Fichier d'un dossier du client, déchiffré (casse du nom ignorée) : (nom réel, octets).
 fn client_file(dir: &Path, name: &str) -> Option<(String, Vec<u8>)> {
+    // Messages de l'EventMap : tirés du fichier d'interface du dossier (`textes::events_file`).
+    if name.eq_ignore_ascii_case(super::textes::EVENTS) {
+        let (_, ui) = client_file(dir, "UI_1024X768.ini")?;
+        return Some((super::textes::EVENTS.to_string(), super::textes::events_file(&ui)));
+    }
     let rd = std::fs::read_dir(dir).ok()?;
     let real = rd.flatten().map(|e| e.file_name().to_string_lossy().into_owned()).find(|f| f.eq_ignore_ascii_case(name))?;
     let (_, plain) = super::load_ini(&dir.join(&real)).ok()?;
@@ -738,8 +744,8 @@ pub fn build_folder(d: &Data, folder: &str, ini: &HashMap<String, (String, Vec<u
         }
         out.push((name, b));
     }
-    // Arbres de maîtrise lus par l'import (Webzen ou client), tels quels.
-    for file in ["SkillMastery_High.txt", "SkillMastery_Heroic.txt"] {
+    // Arbres de maîtrise lus par l'import (Webzen ou client) et astuces de Webzen, tels quels.
+    for file in ["SkillMastery_High.txt", "SkillMastery_Heroic.txt", "TipText.txt"] {
         if let (Some((name, _, _)), Some(stored)) = (pick(file), d.texts.get(file)) {
             out.push((name, super::lines(stored).flat_map(|x| encode(x, e).into_iter().chain(*b"\r\n")).collect()));
         }
@@ -1101,5 +1107,21 @@ mod tests {
         assert!(get(&ja, "questtemplate.ini", encoding_rs::SHIFT_JIS).contains("4232\tToward Ellore"), "anglais faute de traduction japonaise");
         let ko = build_folder(&d, "ini_ko", &ini, Some(&lang));
         assert!(get(&ko, "questtemplate.ini", encoding_rs::EUC_KR).contains("4232\t엘로르를 향해서\t서신"), "coréen d'origine dans ini_ko");
+    }
+
+    #[test]
+    fn astuces_de_webzen() {
+        // Les astuces rangées par l'import (Webzen) remplacent celles du client ; sans elles, rien n'est écrit.
+        let file = |name: &str, b: &[u8]| (name.to_ascii_lowercase(), (name.to_string(), b.to_vec()));
+        let ini: HashMap<String, (String, Vec<u8>)> = [file("tiptext.txt", b"Text\tHour\tType\r\nArchonia has an official discord\t\t\r\n")].into();
+        let mut d = Data::default();
+        assert!(build_folder(&d, "ini", &ini, None).is_empty());
+        d.texts.insert("TipText.txt".into(), "Text\tHour\tType\r\nPress the Space Bar to pick up items off the ground.\t\t\r\n".into());
+        let out = build_folder(&d, "ini", &ini, None);
+        assert_eq!(out.len(), 1);
+        assert_eq!(out[0].0, "tiptext.txt", "nom du fichier du client");
+        let text = decode(&out[0].1, encoding_rs::EUC_KR);
+        assert!(text.contains("Press the Space Bar") && !text.contains("discord"), "{text}");
+        assert!(build_folder(&d, "ini_fr", &ini, Some(&HashMap::new())).is_empty(), "pas de copie dans un dossier de langue qui n'en a pas");
     }
 }

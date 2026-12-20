@@ -1785,6 +1785,16 @@ async fn import_all(
         bilan.add("skill_mastery", n, dropped, if webzen.is_some() { "Webzen, compétences EP8" } else { "client, compétences EP8" });
     }
 
+    // ---------------------------------------------------------------- TipText.txt (astuces du bandeau)
+    // Webzen (`--webzen`) : tiptext.txt d'origine. Celui d'Archonia annonce son serveur (taux, Discord, réseaux sociaux,
+    // évènements) : l'export le remplace par celui-ci, gardé tel quel dans client_table.
+    if let Some(w) = webzen.filter(|w| w.exists("tiptext.txt")) {
+        let text = w.text("tiptext.txt")?;
+        let tips = text.lines().skip(1).filter(|l| !l.trim().is_empty()).count();
+        store_text(db, "TipText.txt", &text).await?;
+        bilan.add("astuces (TipText.txt)", tips, 0, "Webzen");
+    }
+
     // ---------------------------------------------------------------- Product*.txt (production)
     // Skill_Product.txt (ancien système, noms en GBK) et les colonnes Product_* de CharacterDataTable (vides) ne
     // servent pas.
@@ -2530,7 +2540,11 @@ async fn import_all(
         let col = |name: &str| header.iter().position(|h| h == name);
         let (c_tid, c_name) = (col("TID"), col("ItemName"));
         // Prix chez un PNJ : or, revente, charisme et Shrine Coins de la boutique des Shrines.
-        let cols = ["Level", "Part", "Kind", "ItemType", "Type", "NPC Price", "PC Price", "NPC Charisma Price", "NPC Shrine Coin"].map(|n| col(n));
+        // « NPC Price » peut être fractionnaire (flèches et carreaux à 0,1) : la colonne entière `npc_price` en prend la
+        // partie entière, comme le client ; le prix exact reste dans `raw`, d'où le catalogue relit les centièmes
+        // (`items::price_cents`).
+        let names = ["Level", "Part", "Kind", "ItemType", "Type", "NPC Price", "PC Price", "NPC Charisma Price", "NPC Shrine Coin"];
+        let cols = names.map(|n| col(n));
         let c_stack = col("Stack");
         fn cell(r: &[String], c: Option<usize>) -> Option<&str> {
             c.and_then(|i| r.get(i)).map(String::as_str)
@@ -2547,7 +2561,10 @@ async fn import_all(
                 raw.insert(h.clone(), json!(r.get(i).cloned().unwrap_or_default()));
             }
             let mut row = vec![v(tid as u32), v(name)];
-            row.extend(cols.iter().map(|c| v(num(cell(r, *c)))));
+            row.extend(names.iter().zip(&cols).map(|(n, c)| match *n {
+                "NPC Price" => v(crate::world::items::price_cents(cell(r, *c).unwrap_or("")).unwrap_or(0) / 100),
+                _ => v(num(cell(r, *c))),
+            }));
             row.push(v(js_number(cell(r, c_stack).unwrap_or(""), 1.0).max(1.0)));
             row.push(v(serde_json::Value::Object(raw).to_string()));
             out.push(row);

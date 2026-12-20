@@ -304,7 +304,11 @@ pub fn convert_add(item: &InventoryItem, owner: u32) -> Option<Vec<u8>> {
 pub struct ItemData {
     pub tid: u32,
     pub name: String,
+    /// Prix d'achat chez un PNJ en pièces entières (partie entière de « NPC Price ») : la valeur que porte le champ
+    /// entier du détail de boutique. Le prix exact est `npc_price_cents` ; un achat se calcule par `buy_price`.
     pub npc_price: i64,
+    /// « NPC Price » en centièmes de pièce, comme le garde le client (voir `price_cents`) : 10 pour une flèche à 0,1.
+    pub npc_price_cents: i64,
     pub pc_price: i64,
     /// Boutique des Shrines : prix chez un PNJ en points de charisme (« NPC Charisma Price ») et en Shrine Coins
     /// (« NPC Shrine Coin », objets `npc_trade::SHRINE_COIN`), en plus de l'or ; 0 : aucun.
@@ -339,6 +343,29 @@ pub struct ItemData {
     pub event_item: bool,
     /// Consommable réservé (niveau, race, classe, sexe), comme un équipement.
     pub use_restrict: Option<UseRestrict>,
+}
+
+/// « NPC Price » d'itemdatatable.txt en centièmes de pièce, arrondi comme le client : Archonia garde ce prix en entier
+/// ×100 (`valeur × 100` en double, partie entière) et le relit ×0,01. Seuls les flèches et les carreaux (0,1, écrit
+/// « 0.1000000015 ») ont un prix fractionnaire dans les tables EP8. `None` pour une case vide ou illisible.
+pub fn price_cents(text: &str) -> Option<i64> {
+    let v = text.trim().parse::<f64>().ok().filter(|v| v.is_finite())?;
+    Some((v * 100.0) as i64)
+}
+
+/// Prix d'achat chez un PNJ de `count` exemplaires d'un objet à `cents` centièmes l'unité, avant taxe : partie entière
+/// de `prix × quantité`, calculée en double comme le client (Archonia : infobulle « Buy_Price », confirmation du
+/// meurtrier, argent restant ; Webzen 2017 : même formule en flottant). 10 flèches à 0,1 coûtent 1, 9 ne coûtent rien.
+pub fn buy_price(cents: i64, count: i64) -> i64 {
+    let unit = cents as f64 * 0.01;
+    (if count > 0 { count as f64 * unit } else { unit }) as i64
+}
+
+impl ItemData {
+    /// Prix d'achat de `count` exemplaires avant taxe (`buy_price`).
+    pub fn buy_price(&self, count: i64) -> i64 {
+        buy_price(self.npc_price_cents, count)
+    }
 }
 
 /// Restrictions d'usage d'un consommable (« ItemType » 1) : colonnes « Level » (`min;max`), « Race », « Class » et
@@ -638,7 +665,9 @@ impl ItemCatalog {
                 let (kind, bound_type, cash, enable_on_ride) = (column("Kind"), column("BoundType"), column("Cash"), column("EnableOnRide") != 0);
                 let (auction_category, event_item) = ((column("FirstCategory"), column("SecondCategory")), column("EventItem") != 0);
                 let use_restrict = raw.as_ref().and_then(UseRestrict::from_raw);
-                (tid, ItemData { tid, name: col(r, "name"), npc_price: col(r, "npc_price"), pc_price: col(r, "pc_price"), charisma_price: col(r, "npc_charisma_price"), coin_price: col(r, "npc_shrine_coin"), stack: col::<i64>(r, "stack").max(1), equip, potion, scroll, stone, usable_type, option_tids, kind, bound_type, cash, enable_on_ride, auction_category, event_item, use_restrict })
+                // Prix exact relu dans la table d'origine (`raw`) : la colonne `npc_price` n'a que des pièces entières.
+                let npc_price_cents = raw.as_ref().and_then(|v| price_cents(v.get("NPC Price")?.as_str()?)).unwrap_or_else(|| col::<i64>(r, "npc_price") * 100);
+                (tid, ItemData { tid, name: col(r, "name"), npc_price: npc_price_cents / 100, npc_price_cents, pc_price: col(r, "pc_price"), charisma_price: col(r, "npc_charisma_price"), coin_price: col(r, "npc_shrine_coin"), stack: col::<i64>(r, "stack").max(1), equip, potion, scroll, stone, usable_type, option_tids, kind, bound_type, cash, enable_on_ride, auction_category, event_item, use_restrict })
             })
             .collect();
         set_bound_tids(items.values().filter(|d| d.bound_type == 1).map(|d| d.tid));

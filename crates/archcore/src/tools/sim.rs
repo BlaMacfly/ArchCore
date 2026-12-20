@@ -5,6 +5,8 @@
 //!   archcore sim client [compte] [mdp] [perso] [commandes…]   connexion complète (+ commandes de discussion)
 //!   archcore sim move [compteA mdpA persoA compteB mdpB persoB] deux joueurs (A MJ : il se téléporte) : visibilité et déplacement
 //!   archcore sim shop [compte] [mdp] [perso]                  boutique de Darryl : liste, achat, revente
+//!   archcore sim arrows [compte] [mdp] [perso]                flèches et carreaux (0,1 pièce) chez White : piles de 10, 100, 500, 5 flèches
+//!                                                             pour rien, refus faute d'argent ; région sans taxe (simb par défaut)
 //!   archcore sim addon [A… B… C…]                             extensions ArchRust : messages d'AddOn (A, B : ArchRust ; C : client d'origine, MJ)
 //!   archcore sim lang [compte] [mdp] [perso]                  langues : HELLO avec langue, noms de PNJ localisés, SET_LANGUAGE, TEXT_REQUEST, client d'origine (lang.rs)
 //!   archcore sim combat [compte] [mdp] [perso] [monstre]      Vers verts au nord d'Anchorville : riposte, poursuite, mort et résurrection,
@@ -192,6 +194,7 @@ pub async fn run(args: &[String]) -> anyhow::Result<()> {
         Some("bug2cash") => Box::pin(bug2::cash(&a(1, "gmtest"), &a(2, "gmtest"), &a(3, "GmTest"))).await,
         Some("move") => movement(&a(1, "gmtest"), &a(2, "gmtest"), &a(3, "GmTest"), &a(4, "simb"), &a(5, "simb"), &a(6, "SimB")).await,
         Some("shop") => shop(&a(1, "sima"), &a(2, "sima"), &a(3, "SimA")).await,
+        Some("arrows") => shop_arrows(&a(1, "simb"), &a(2, "simb"), &a(3, "SimB")).await,
         Some("addon") => {
             let acc = [
                 (a(1, "sima"), a(2, "sima"), a(3, "SimA")),
@@ -3721,6 +3724,86 @@ async fn shop(user: &str, pass: &str, char_name: &str) -> anyhow::Result<()> {
     anyhow::ensure!(sell.fields().int(6) == Some(0), "vente refusée : résultat {:?}", sell.fields().int(6));
     println!("  ✓ vente réussie");
     println!("\nboutique : OK");
+    Ok(())
+}
+
+/// `sim arrows` : flèches et carreaux à 0,1 pièce l'unité (« NPC Price » 0.1000000015) chez le marchand d'armes d'archer
+/// White (PNJ 5, Anchorville, liste 102 : flèches et carreaux par 10, 100 et 500). Avec 60 pièces : 10 flèches → 59,
+/// 100 → 49, 500 (50 pièces) refusées (code 3), 10 carreaux → 48, 5 flèches pour rien (partie entière de 0,5) → 48,
+/// comme le calcule le client. Suppose la région sans taxe (taux remis à 0 par `sim tax`).
+async fn shop_arrows(user: &str, pass: &str, char_name: &str) -> anyhow::Result<()> {
+    const WHITE: Vec3 = Vec3 { x: -482_105.6, y: 4987.5, z: -63_919.9 };
+    const WHITE_CID: u32 = 0x4000_0000 + 5;
+    const ARROW: i64 = 194;
+    const BOLT: i64 = 238;
+    let cfg = crate::config::load()?;
+    step("préparation : 60 pièces d'or, ni flèches ni carreaux");
+    let db = crate::db::Databases::new(&cfg.database);
+    db.characters
+        .exec("UPDATE characters SET money = 60, pos_x = ?, pos_y = ?, pos_z = ? WHERE name = ?", (WHITE.x as f64 + 200.0, WHITE.y as f64, WHITE.z as f64, char_name.to_string()))
+        .await?;
+    let clear = "DELETE FROM character_items WHERE template_id IN (?, ?) AND character_id = (SELECT id FROM characters WHERE name = ?)";
+    db.characters.exec(clear, (ARROW, BOLT, char_name.to_string())).await?;
+
+    step(&format!("{char_name} entre en jeu près de White"));
+    let mut a = enter_world(&cfg, user, pass, char_name, "").await?;
+    let near = Vec3::new(WHITE.x + 200.0, WHITE.y, WHITE.z);
+    let mv = &schema::OPT_CHAR_MOVE;
+    a.world.send(mv, Fields::new(mv).with(0, a.cid).with(1, near).with(2, near).with(5, 0x04).with(6, 0)).await?;
+
+    step("boutique de White : flèches et carreaux par 10, 100, 500 ; prix entier 0");
+    let eb = &mini::EVENT_BASE;
+    let base = build_mini(eb, &Fields::new(eb).with(0, 3).with(1, WHITE_CID).with(3, 9));
+    let tr = &schema::EVENT_NPC_TRADE;
+    a.world.send(tr, Fields::new(tr).with(0, base.clone()).with(1, 0).with(2, a.cid)).await?;
+    // (IID, TID, quantité, prix du détail)
+    let mut items: Vec<(i64, i64, i64, i64)> = Vec::new();
+    loop {
+        let p = a.world.expect_where(|p| p.is_trade(), 5000, "fin de liste (op 1)").await?;
+        match p.fields().int(1) {
+            Some(0) => {
+                let d = decode_mini(&mini::NPC_TRADE_DETAIL, p.fields().bytes(4).unwrap_or_default())?;
+                items.push((p.fields().int(3).unwrap_or(0), d.int(0).unwrap_or(0), d.int(2).unwrap_or(0), d.int(1).unwrap_or(-1)));
+            }
+            Some(1) => break,
+            _ => {}
+        }
+    }
+    let piles = |tid: i64| items.iter().filter(|i| i.1 == tid).map(|i| i.2).collect::<Vec<_>>();
+    anyhow::ensure!(piles(ARROW) == vec![10, 100, 500] && piles(BOLT) == vec![10, 100, 500], "piles : flèches {:?}, carreaux {:?}", piles(ARROW), piles(BOLT));
+    anyhow::ensure!(items.iter().filter(|i| i.1 == ARROW || i.1 == BOLT).all(|i| i.3 == 0), "prix du détail non nul");
+    println!("  ✓ {} objet(s), flèches et carreaux par 10, 100, 500", items.len());
+
+    // Achat de `count` exemplaires depuis la pile (TID, quantité) de la boutique : l'argent arrive (CHARACTER op 1,
+    // champ 8) avant le résultat (op 2, champ 6) ; aucun argent sur un refus.
+    let (d, c, cid) = (&mini::NPC_TRADE_DETAIL, &schema::CHARACTER, a.cid as i64);
+    let mut money = 60i64;
+    for (tid, pile, count, code, left, what) in [
+        (ARROW, 10, 10, 2, 59, "10 flèches : 1 pièce"),
+        (ARROW, 100, 100, 2, 49, "100 flèches : 10 pièces"),
+        (ARROW, 500, 500, 3, 49, "500 flèches (50 pièces) avec 49 : refus 3"),
+        (BOLT, 10, 10, 2, 48, "10 carreaux : 1 pièce"),
+        (ARROW, 10, 5, 2, 48, "5 flèches : partie entière de 0,5, rien"),
+    ] {
+        step(what);
+        let iid = items.iter().find(|i| i.1 == tid && i.2 == pile).map(|i| i.0).unwrap_or(0);
+        a.world.send(tr, Fields::new(tr).with(0, base.clone()).with(1, 2).with(2, a.cid).with(3, iid).with(4, build_mini(d, &Fields::new(d).with(2, count)))).await?;
+        let got = loop {
+            let p = a.world.expect_where(|q| (q.is(c, Some(1)) && q.int(1) == Some(cid) && q.int(8).is_some()) || (q.is_trade() && q.fields().int(1) == Some(2)), 5000, "résultat d'achat").await?;
+            if p.is_trade() {
+                break p.fields().int(6).unwrap_or(-1);
+            }
+            money = p.int(8).unwrap_or(money);
+        };
+        anyhow::ensure!(got == code && money == left, "{what} : code {got}, argent {money} (attendu code {code}, {left} ; taxe de région ?)");
+        println!("  ✓ code {got}, reste {money}");
+    }
+    let held = db.characters.first("SELECT CAST(SUM(count) AS SIGNED) AS n FROM character_items WHERE template_id = ? AND character_id = (SELECT id FROM characters WHERE name = ?)", (ARROW, char_name.to_string())).await?;
+    let held = held.map(|r| crate::db::col::<i64>(&r, "n")).unwrap_or(0);
+    anyhow::ensure!(held == 115, "flèches en base : {held} (115 attendues)");
+    println!("  ✓ 115 flèches en base");
+    db.close().await;
+    println!("\nflèches : OK");
     Ok(())
 }
 

@@ -9,7 +9,12 @@
 //!   client → op 3 : vente de l'objet d'inventaire d'IID donné ← op 3, résultat 0 (réussi), 1 (trop d'argent)
 //! ```
 //! L'achat paie en plus la taxe de la région du joueur (`tax.rs`), qui va à la recette de la région ; la vente n'est pas
-//! taxée. `/merchant` (objet Merchant, `consumables.rs`) ouvre à distance la boutique du marchand le plus proche, valable
+//! taxée.
+//!
+//! Prix d'achat, comme le calculent Archonia et le client Webzen de 2017 : partie entière de « NPC Price » × quantité
+//! (`ItemData::buy_price`, prix gardé en centièmes car les flèches et les carreaux valent 0,1 pièce), plus la taxe sur
+//! ce montant, le tout doublé pour un meurtrier. Une pile de 10 flèches coûte 1 pièce, de 1 000 en coûte 100 ; moins
+//! de 10, rien. « PC Price » (revente) est entier pour le client : quantité × prix. `/merchant` (objet Merchant, `consumables.rs`) ouvre à distance la boutique du marchand le plus proche, valable
 //! tant que le joueur reste à portée de l'endroit où il l'a ouverte.
 //!
 //! Boutique des Shrines (épisode 8) : un objet peut coûter en plus de l'or des points de charisme (« NPC Charisma
@@ -198,6 +203,8 @@ fn send_shop(ctx: &WorldCtx, st: &mut WorldState, sid: u32, npc: &super::npcs::N
         if grid[0] >= SHOP_GRID.0 {
             break;
         }
+        // Prix en pièces entières : le champ du détail est entier et Archonia ne s'en sert pas (FUN_1401c4580 ne
+        // l'applique jamais) ; le client prend le prix exact de son propre modèle d'objet.
         let item = ShopItem { iid: alloc_shop_iid(), tid: entry.tid, count: entry.count, price: data.npc_price, grid };
         // Propriétaire = le PNJ : le client rattache l'objet à ce personnage.
         player.send_raw(item_add(item.iid, item.tid, Some(npc.cid), item.count, item_status::NPC_TRADE, Some(grid)));
@@ -271,8 +278,9 @@ async fn buy(ctx: &WorldCtx, st: &mut WorldState, sid: u32, p: &Packet) -> anyho
         result(st, sid, trade_op::BUY, trade_result::NO_SELL_TO_MURDERER);
         return Ok(());
     }
-    // Taxe de la région du joueur en plus (tax.rs), versée à la recette de la région.
-    let taxed = super::tax::quote(ctx, st, sid, data.npc_price * count * if rogue >= 1 { 2 } else { 1 });
+    // Calcul du client : partie entière de prix × quantité (0,1 pièce la flèche), plus la taxe de la région du joueur
+    // sur ce montant (tax.rs, versée à la recette de la région), le tout doublé pour un meurtrier.
+    let taxed = super::tax::quote(ctx, st, sid, data.buy_price(count)).times(if rogue >= 1 { 2 } else { 1 });
     let price = taxed.total;
     let cost = Cost::of(data, count, price);
     let player = &st.players[&sid];
@@ -376,6 +384,7 @@ async fn sell(ctx: &WorldCtx, st: &mut WorldState, sid: u32, p: &Packet) -> anyh
         result(st, sid, trade_op::SELL, trade_result::INVALID_ITEM);
         return Ok(());
     };
+    // « PC Price » est un entier pour le client (facteur sans centièmes, contrairement à « NPC Price ») : rien à arrondir.
     let price = data.pc_price * item.count;
     let money = st.players[&sid].ch.money as i64;
     if money + price > MAX_MONEY {
@@ -410,6 +419,7 @@ mod tests {
             tid,
             name: format!("objet {tid}"),
             npc_price: gold,
+            npc_price_cents: gold * 100,
             pc_price: 0,
             charisma_price: charisma,
             coin_price: coins,
@@ -441,7 +451,7 @@ mod tests {
         c.shops.insert(900, vec![ShopEntry { tid: 50139, count: 1 }, ShopEntry { tid: 1836, count: 1 }, ShopEntry { tid: 7000, count: 1 }]);
         let cost = |tid: u32, n: i64| {
             let d = c.get(tid).unwrap();
-            Cost::of(d, n, d.npc_price * n)
+            Cost::of(d, n, d.buy_price(n))
         };
         assert_eq!(c.shop(900).len(), 3);
         // Quantité : tous les prix multipliés.
@@ -460,6 +470,39 @@ mod tests {
         assert_eq!(coin_plan(&[(1, 40)], 40), Some(vec![(1, 0)]));
         assert_eq!(coin_plan(&[(1, 40), (2, 60)], 0), Some(vec![]));
         assert_eq!(coin_plan(&[(1, 40)], 41), None);
+    }
+
+    #[test]
+    fn fleches_au_prix_du_client() {
+        use crate::world::items::{buy_price, price_cents};
+        use crate::world::tax::{tax_of, Taxed};
+        // « NPC Price » de la flèche (TID 194) et du carreau (238) dans itemdatatable.txt.
+        assert_eq!(price_cents("0.1000000015"), Some(10));
+        assert_eq!((price_cents(" 1200 "), price_cents("20.00"), price_cents(""), price_cents("x")), (Some(120_000), Some(2000), None, None));
+        let arrow = ItemData { npc_price: 0, npc_price_cents: 10, stack: 99_999, ..item(194, 0, 0, 0) };
+        // Piles des boutiques (10, 100, 500, 1 000) ; en deçà de 10, partie entière nulle.
+        let piles: Vec<i64> = [10, 100, 500, 1000, 1, 9, 15, 99_999].iter().map(|&n| arrow.buy_price(n)).collect();
+        assert_eq!(piles, vec![1, 10, 50, 100, 0, 0, 1, 9999]);
+        // Webzen 2017 garde le prix en flottant 32 bits (0,1f) et multiplie en x87 : même partie entière qu'Archonia
+        // (centièmes × 0,01 en double) pour toute quantité d'une pile.
+        let webzen = |n: i64| (0.1f32 as f64 * n as f64) as i64;
+        assert!((1..=99_999).all(|n| buy_price(10, n) == webzen(n)));
+        // Prix entiers inchangés.
+        assert_eq!((buy_price(120_000, 3), buy_price(2000, 1)), (3600, 20));
+        // Taxe sur le montant entier, puis doublement du meurtrier (taxe comprise).
+        let taxed = |n: i64, ratio: i32| {
+            let base = arrow.buy_price(n);
+            Taxed { total: base + tax_of(base, ratio), tax: tax_of(base, ratio), region: Some(1) }
+        };
+        assert_eq!(taxed(1000, 10), Taxed { total: 110, tax: 10, region: Some(1) });
+        assert_eq!(taxed(100, 10).total, 11);
+        assert_eq!(taxed(10, 50), Taxed { total: 1, tax: 0, region: Some(1) }, "taxe de 0,5 tronquée");
+        assert_eq!(taxed(1000, 10).times(2), Taxed { total: 220, tax: 20, region: Some(1) });
+        assert_eq!(taxed(10, 50).times(2).total, 2, "doublé après la taxe, pas taxé après le doublement (3)");
+        // Refus faute d'argent sur le prix taxé.
+        assert_eq!(Cost::of(&arrow, 1000, taxed(1000, 10).total).afford(0, 0, 109), Err(trade_result::BUY_NOT_ENOUGH_MONEY));
+        assert_eq!(Cost::of(&arrow, 1000, taxed(1000, 10).total).afford(0, 0, 110), Ok(()));
+        assert_eq!(Cost::of(&arrow, 9, taxed(9, 10).total).afford(0, 0, 0), Ok(()), "9 flèches pour rien, comme dans le client");
     }
 
     #[test]

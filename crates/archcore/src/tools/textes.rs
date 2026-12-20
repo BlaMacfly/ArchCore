@@ -6,7 +6,7 @@
 //!
 //! ```text
 //!   Fichiers : itemtooltipdesc.txt, itemoptiontable.txt, skilltooltip.txt, npcdialog.txt, uimessage.txt,
-//!              levelupmessage.txt, sysstr.txt (dossiers fr, de, esp et portu de Webzen ; ini_fr, ini_de, ini_es du
+//!              levelupmessage.txt, sysstr.txt, uievents.txt (messages de l'EventMap d'UI_1024X768.ini) (dossiers fr, de, esp et portu de Webzen ; ini_fr, ini_de, ini_es du
 //!              client, ini_pt écrit par l'export).
 //!   Cellule  : (clé, colonne). Fichier tabulé : clé = première cellule de la ligne (« clé#2 », « clé#3 »… à sa
 //!              deuxième, troisième apparition), colonne = rang compté à partir de 1 ; sysstr.txt : « numéro=texte »,
@@ -30,7 +30,35 @@
 use std::collections::{BTreeMap, HashMap};
 
 /// Fichiers de textes complétés par langue (noms du client de Webzen, casse ignorée).
-pub const FILES: [&str; 7] = ["itemtooltipdesc.txt", "itemoptiontable.txt", "skilltooltip.txt", "npcdialog.txt", "uimessage.txt", "levelupmessage.txt", "sysstr.txt"];
+pub const FILES: [&str; 8] = ["itemtooltipdesc.txt", "itemoptiontable.txt", "skilltooltip.txt", "npcdialog.txt", "uimessage.txt", "levelupmessage.txt", "sysstr.txt", EVENTS];
+
+/// Messages de l'`[EventMap]` d'`UI_1024X768.ini` (boîtes et lignes système, `Action=4:…:…:texte`), qu'aucun dossier de
+/// langue d'Archonia ni de Webzen ne traduit : fichier tabulé « EventName, Message » tiré du fichier d'interface (chiffré)
+/// de chaque dossier (`events_file`), traduit comme les autres et lu par ArchRust par-dessus l'EventMap.
+pub const EVENTS: &str = "uievents.txt";
+
+/// `uievents.txt` d'un `UI_1024X768.ini` déchiffré : en-tête, puis « nom\ttexte » de chaque événement à message (le premier
+/// `Action=4:` de l'événement, comme le client), octets du texte intacts (page de code du dossier).
+pub fn events_file(ui_ini: &[u8]) -> Vec<u8> {
+    let mut out = b"EventName\tMessage\r\n".to_vec();
+    let mut seen = std::collections::HashSet::new();
+    let mut event: Option<&[u8]> = None;
+    for line in ui_ini.split(|c| *c == b'\n').map(|l| l.strip_suffix(b"\r").unwrap_or(l)) {
+        if let Some(name) = line.strip_prefix(b"EventName=") {
+            event = Some(name.trim_ascii());
+        } else if let (Some(name), Some(rest)) = (event, line.strip_prefix(b"Action=4:")) {
+            let mut parts = rest.splitn(3, |c| *c == b':');
+            let text = parts.nth(2).map(<[u8]>::trim_ascii).unwrap_or_default();
+            if !name.is_empty() && !text.is_empty() && !text.contains(&b'\t') && seen.insert(name.to_vec()) {
+                out.extend_from_slice(name);
+                out.push(b'\t');
+                out.extend_from_slice(text);
+                out.extend_from_slice(b"\r\n");
+            }
+        }
+    }
+    out
+}
 
 /// Préfixe des noms de `client_table` des textes de Webzen (« textes/itemtooltipdesc.txt@fr »).
 pub const TABLE_PREFIX: &str = "textes/";
@@ -390,6 +418,15 @@ mod tests {
         assert!(m.fix("Attack Speed +1%", "Vitesse d'attaque : +1 %") && !m.fix("HP +1", "PV +2"));
         assert_eq!(m.translate("Attack Speed +9%").as_deref(), Some("Vitesse d'attaque : +9 %"), "ArchCore avant les votes");
         assert!(numbers_match("Lv 3, +1.5%", "Niv. 3, +1.5 %") && !numbers_match("1.5", "1,5"));
+    }
+
+    #[test]
+    fn messages_de_l_eventmap() {
+        let ini = b"[UI]\r\nEventName=A\r\nAction=4:0:1:Hello: world\r\nAction=4:3:0:Second\r\nEventName=B\r\nAction=1:x\r\nEventName=C\r\nAction=4:3:0:\xc9t\xe9\r\n";
+        assert_eq!(events_file(ini), b"EventName\tMessage\r\nA\tHello: world\r\nC\t\xc9t\xe9\r\n".to_vec(), "premier message, deux-points du texte gardés, octets intacts");
+        let c = cells(&events_file(ini), EVENTS, |b| String::from_utf8_lossy(b).into_owned());
+        assert_eq!(c.get(&("A".to_string(), 1)).map(String::as_str), Some("Hello: world"));
+        assert!(text_column(EVENTS, 1));
     }
 
     #[test]

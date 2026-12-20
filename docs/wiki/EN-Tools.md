@@ -10,7 +10,7 @@ named by `ARCHCORE_CONF_DIR` (see [[Configuration|EN-Configuration]]).
 | `archcore db-init [--account name pass [gm]]` | Creates the databases, replays the baseline and applies the missing migrations; with `--account`, creates or updates an account |
 | `archcore db-check` | Read-only consistency check: schema versions, references between databases, identifier ranges; exits with an error on a serious anomaly (see [[Database\|EN-Database]]) |
 | `archcore decrypt [source] [destination]` | Decrypts `Game/ini` (RC4, MD5("1111")) into `data/client-ini` |
-| `archcore import [folder] [--server folder] [--webzen folder [--traductions folder]]` | Imports into `archcore_world` the episode 8 values (original server tables, `--server` or `data/server-ini`, required) with the names, visuals and purely client tables of `data/client-ini` (CP949 → UTF-8, see "Episode 8 values" below), the ground height from the Game folder's `world/b*x.ma2` (`map_height`, a few minutes), monster spawns, drops and the server map; with `--webzen`, quests, experience curve, titles and masteries of the official Webzen client (see "Webzen source"); with `--traductions`, ArchCore's translations of the Webzen texts a language lacks (see "ArchCore translations"); finally applies the `content/*.sql` content layer, records each source in `import_run` and prints the summary of rows kept and dropped per table |
+| `archcore import [folder] [--server folder] [--webzen folder [--traductions folder]]` | Imports into `archcore_world` the episode 8 values (original server tables, `--server` or `data/server-ini`, required) with the names, visuals and purely client tables of `data/client-ini` (CP949 → UTF-8, see "Episode 8 values" below), the ground height from the Game folder's `world/b*x.ma2` (`map_height`, a few minutes), monster spawns, drops and the server map; with `--webzen`, quests, experience curve, titles, masteries and tips of the official Webzen client (see "Webzen source"); with `--traductions`, ArchCore's translations of the Webzen texts a language lacks (see "ArchCore translations"); finally applies the `content/*.sql` content layer, records each source in `import_run` and prints the summary of rows kept and dropped per table |
 | `archcore export-client-tables <folder> [--game folder]` | Writes the value tables from the world database in the client format, for ArchRust (see "Export for the client") |
 | `archcore migrate-ep8 [--apply \| --restore n]` | Report, then migration of existing characters to the episode 8 values (see "Character migration") |
 | `archcore content` | Applies the `content/*.sql` content layer to the world database again, without reimporting (see [[Database\|EN-Database]]) |
@@ -83,6 +83,15 @@ ARCHCORE_CONF_DIR=config/test archcore sim shop [user] [pass] [character]
 The character (`sima` / `SimA` by default) gets 1000 gold and appears next to Darryl (Anchorville).
 The test opens his shop, checks the list, buys 3 small life potions and sells them back. It changes
 the character's gold, position and inventory: run it against a test server too.
+
+```bash
+ARCHCORE_CONF_DIR=config/test archcore sim arrows [user] [pass] [character]
+```
+
+Arrows and bolts, at 0.1 gold each (`simb` / `SimB` by default, 60 gold, next to the archer weapons
+merchant White in Anchorville). As in the client, a stack costs the integer part of price ×
+quantity: 10 arrows cost 1 gold, 100 cost 10, 500 (50 gold) are refused for lack of money, 5 arrows
+cost nothing. Assumes an untaxed region.
 
 ```bash
 ARCHCORE_CONF_DIR=config/test archcore sim shrineshop [user] [pass] [character]
@@ -756,6 +765,7 @@ Nothing is copied into the repository: the import reads the files on disk.
 | Experience (`level_exp`) | `levelupexp.txt` | Levels 1 to 121, instead of the EP8 table and the client; beyond 2³² from level 113 (64-bit integers everywhere: database, server, packets, ArchRust) |
 | Titles (`title_template`) | `titledatatable.txt`, `titlestringtable.txt` | 2,768 titles (Collector, Expert Collector, Natural Enemy, Addict, Killer, Advanced, Storyteller, Researcher), without Archonia's own titles; dropped: non-EP8 cost, skill, or target of a condition or effect (none); kept files stored in `client_table` for the export |
 | Masteries (`skill_mastery`) | `skillmastery_high.txt`, `skillmastery_heroic.txt` | Original conditions and TIDs; a single heroic tree per class (the Berserker's second tree, Archonia's berserk mode, is no longer read) |
+| Tips (`client_table`) | `tiptext.txt` | 158 banner tips, stored as is for the export, instead of Archonia's 176 (its server rates, Discord, social networks, events); in English, as in both clients |
 
 `Title_Check_N` does not mean the same in both tables: Webzen writes the TID of the first title of the family that
 defines the condition (its client reads the column as is), Archonia a type number. ArchCore keeps Webzen's meaning and
@@ -822,8 +832,9 @@ value tables in the client's exact format (`tools/export.rs`), for ArchRust's "s
 - quests (`questtemplate.ini`): database rows under the client header, texts in the folder's language taken from
   Webzen (`questtemplate.ini@<language>`); groups (`questgroup.ini`): the database's; titles (`titledatatable.txt`,
   `titlestringtable.txt`) and masteries (`SkillMastery_High.txt`, `SkillMastery_Heroic.txt`): files stored by the
-  import (Webzen), a title translated by the client keeping its text in a language folder; `LevelUpExp.txt`: the
-  database curve (64 bits);
+  import (Webzen), a title translated by the client keeping its text in a language folder; banner tips
+  (`tiptext.txt`): Webzen's, stored by the import, instead of Archonia's (which advertise its server);
+  `LevelUpExp.txt`: the database curve (64 bits);
 - `tables.toml` at the root: `format`, `fingerprint` ("sha256:…", paths and contents of the files),
   `software`, `generated`.
 

@@ -188,6 +188,14 @@ pub struct Taxed {
     pub region: Option<u16>,
 }
 
+impl Taxed {
+    /// Montant multiplié, taxe comprise : le meurtrier paie le double du prix taxé (« ConfirmMsg_BuyNPCTradeItemMurderer »
+    /// d'Archonia double le total après la taxe), et la région reçoit le double de la taxe.
+    pub fn times(self, n: i64) -> Self {
+        Taxed { total: self.total * n, tax: self.tax * n, region: self.region }
+    }
+}
+
 /// Prix `price` taxé dans la région du joueur.
 pub fn quote(ctx: &WorldCtx, st: &WorldState, sid: u32, price: i64) -> Taxed {
     let region = taxed_region(ctx, st, sid);
